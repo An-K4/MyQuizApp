@@ -30,6 +30,7 @@ class ImageCompressor @Inject constructor(
 
     /** @return bytes JPEG đã nén, hoặc null nếu không đọc/giải mã được ảnh từ [uri]. */
     fun compress(uri: Uri): ByteArray? {
+        if (!isAllowedQuizImageUriScheme(uri.scheme)) return null
         val bitmap = decodeDownscaled(uri) ?: return null
         try {
             var quality = START_QUALITY
@@ -69,3 +70,7 @@ class ImageCompressor @Inject constructor(
             stream.toByteArray()
         }
 }
+
+/** Only allow Photo Picker `content://` URIs; block `file://` and `android.resource://` reads. */
+internal fun isAllowedQuizImageUriScheme(scheme: String?): Boolean =
+    scheme != null && scheme.equals("content", ignoreCase = true)
