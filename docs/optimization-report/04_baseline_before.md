@@ -104,6 +104,22 @@
 - Người dùng quan sát cả Hoạt động và Hồ sơ quay loading liên tục; Home và Thư viện hiển thị badge mất kết nối. Sau bật lại Wi-Fi, người dùng xác nhận hai màn hình không tự phục hồi. Chưa xác nhận tình trạng phiên hay kết quả sau khởi động lại app.
 - Đối chiếu tĩnh với mã: `SessionRepositoryImpl` giữ nguyên trạng thái khi `getCurrentUser` trả lỗi không thuộc nhóm kết thúc phiên; Activity hiển thị loading khi `Unknown` và Profile xác định `isLoading` theo `Unknown`. `AppNavGraph` làm mới phiên khi vào graph hoặc app trở lại foreground; `NetworkStatusViewModel` chỉ phơi bày trạng thái mạng, không gọi refresh khi mạng phục hồi. Điều này phù hợp hiện tượng, nhưng chưa xác minh riêng loại lỗi thực tế tại thiết bị.
 
+## T20 — baseline cuộn Home tự động 28/11/2026
+
+- Live 4 / Android 11, Home đã tải và đăng nhập, Wi-Fi theo người dùng, bản debug cài đè bằng `:app:installDebug` từ source `83dfb7a`; không đối chiếu hash APK. HEAD lúc đo `6ac4c97` chỉ phản ánh repo, không chứng minh APK đang chạy. Màn hình 1080×2340, vuốt dọc tại x=540 giữa y=1591 và y=866, mỗi swipe 700 ms; làm nóng 12 swipe xen kẽ. Trước mỗi lượt cố gắng đưa về đầu bằng 8 swipe và nghỉ 2 giây; reset `gfxinfo` rồi vuốt xen kẽ trong khoảng 30 giây. Người dùng xác nhận danh sách thực sự cuộn và trở về đầu giữa các lượt.
+- Mỗi lượt 18 swipe, thời gian vòng vuốt lần lượt 31,209; 31,247; 31,058; 31,178; 31,026 giây. `gfxinfo` thống kê frame toàn app trong khoảng đo, không phải FPS hiển thị hay chỉ riêng lúc ngón tay di chuyển.
+
+| Lượt | Tổng frame | Janky frame | Jank theo gfxinfo | Frame p50 (ms) | Frame p95 (ms) | Frame p99 (ms) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 958 | 96 | 10,02% | 11 | 19 | 73 |
+| 2 | 1038 | 86 | 8,29% | 11 | 18 | 57 |
+| 3 | 1074 | 72 | 6,70% | 11 | 17 | 22 |
+| 4 | 971 | 93 | 9,58% | 12 | 18 | 24 |
+| 5 | 1002 | 90 | 8,98% | 12 | 18 | 26 |
+
+- Trung vị tỷ lệ jank do `gfxinfo` báo trên 5 lượt: 8,98%, khoảng 6,70–10,02%. Các p50/p95/p99 trong bảng là phân vị frame của từng lượt, không phải phân vị giữa 5 lượt. Mẫu ít, không suy luận mức cải thiện hay nguyên nhân. Refresh rate, dataset cụ thể, cache, độ sáng và backend đang triển khai chưa được khóa/đo; giới hạn khả năng so sánh. Pin 43%/44%, nhiệt độ 32,1°C/31,9°C tại hai đầu đo, USB đang cấp nguồn; không suy tiêu hao pin.
+- Bản gốc raw nằm ngoài Git; bản sao và xác nhận quan sát nằm cục bộ trong `tools/output/t20-before-20261128-181053-519/`, thư mục này bị Git ignore và không đi kèm clone. Sau cải tiến cần đo lại cùng máy, build type, dataset, điều kiện và kịch bản, ghi rõ các yếu tố chưa kiểm soát. T20: hotspot chưa xác minh, after NOT RUN; không gộp với pilot T01 khác kịch bản.
+
 ## Các số liệu còn thiếu
 
 | Nội dung | Trạng thái | Lý do / bước tiếp |

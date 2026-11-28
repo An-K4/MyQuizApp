@@ -27,7 +27,7 @@ Bảng thể hiện phân lô cân bằng L0–L4 thay cho số lô theo chuyên
 | [ ] | T17 | 3 | Tương thích tra phòng và lifecycle socket có kiểm chứng | T01, T10, T16 | Chưa bắt đầu; BUG-ANDROID-01 cần sửa trước phép đo ACK |
 | [ ] | T18 | 1 | Đo và tối ưu Coil/cache ảnh | T01 | Chưa bắt đầu |
 | [ ] | T19 | 1 | Startup và Baseline Profile có benchmark | T01, T04 | Chưa bắt đầu |
-| [ ] | T20 | 1 | Đo/sửa điểm nghẽn Compose và frame | T01 | Đang khảo sát; chờ baseline trước/sau trên thiết bị |
+| [ ] | T20 | 1 | Đo/sửa điểm nghẽn Compose và frame | T01 | Đã đo 5 lượt baseline Home; đang tìm hotspot, after NOT RUN |
 | [ ] | T21 | 2 | Rà rò bộ nhớ theo lifecycle | T01 | Chưa bắt đầu |
 | [ ] | T22 | 4 | R8, signing và smoke test release | T07–T15 | Chưa bắt đầu |
 | [ ] | T23 | 4 | Đo after và so sánh hiệu năng | T01, T04, T17–T21, T26–T27 | Chưa bắt đầu |
