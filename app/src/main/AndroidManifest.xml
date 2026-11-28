@@ -32,7 +32,11 @@
 
                 <data
                     android:host="myquizz.dpdns.org"
-                    android:pathPrefix="/reset-password"
+                    android:path="/reset-password"
+                    android:scheme="https" />
+                <data
+                    android:host="myquizz.dpdns.org"
+                    android:path="/reset-password/link"
                     android:scheme="https" />
             </intent-filter>
         </activity>

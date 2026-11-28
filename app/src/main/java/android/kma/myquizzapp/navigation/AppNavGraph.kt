@@ -38,12 +38,14 @@ import androidx.navigation.compose.rememberNavController
 @Composable
 fun AppNavGraph(
     navController: NavHostController = rememberNavController(),
-    initialDeepLinkToken: String? = null
+    initialDeepLinkToken: String? = null,
+    onDeepLinkConsumed: () -> Unit = {},
 ) {
     // Handle deep link navigation to password reset
     LaunchedEffect(initialDeepLinkToken) {
         initialDeepLinkToken?.let { token ->
             navController.navigate(Route.ResetPassword(token = token))
+            onDeepLinkConsumed()
         }
     }
 
