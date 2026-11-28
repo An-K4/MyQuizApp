@@ -7,7 +7,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,14 +27,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import kotlin.math.roundToInt
 
 /**
  * Ảnh từ xa dùng chung; caller quyết định kích thước/clip của khung.
@@ -110,21 +112,53 @@ internal fun RemoteImageContainer(
     }
 }
 
+private val PLACEHOLDER_LOGO_MAX_SIZE = 192.dp
+private const val PLACEHOLDER_LOGO_RATIO = 0.9f
+
+internal fun computePlaceholderLogoSizePx(
+    maxWidthPx: Int,
+    maxHeightPx: Int,
+    maxLogoPx: Int,
+): Int {
+    val boundedMin = when {
+        maxWidthPx != Constraints.Infinity && maxHeightPx != Constraints.Infinity ->
+            minOf(maxWidthPx, maxHeightPx)
+        maxWidthPx != Constraints.Infinity -> maxWidthPx
+        maxHeightPx != Constraints.Infinity -> maxHeightPx
+        else -> return maxLogoPx.coerceAtLeast(0)
+    }
+    return (boundedMin * PLACEHOLDER_LOGO_RATIO).roundToInt().coerceIn(0, maxLogoPx.coerceAtLeast(0))
+}
+
 @Composable
 internal fun RemoteImagePlaceholder(state: RemoteImageLoadState) {
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize().background(Color.White).semantics {
-            stateDescription = state.label
-        },
+    // Tránh BoxWithConstraints (SubcomposeLayout) để không tạo thêm subcomposition
+    // trong quá trình LazyColumn/LazyRow prefetch & measure.
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White)
+            .semantics {
+                stateDescription = state.label
+            },
         contentAlignment = Alignment.Center,
     ) {
         // Asset có khoảng trong suốt sẵn: Fit giữ nguyên logo, không crop hay tint.
-        val logoSize = (minOf(maxWidth, maxHeight) * 0.9f).coerceAtMost(192.dp)
         Image(
             painter = painterResource(R.drawable.quiz_brand_logo),
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = Modifier.size(logoSize),
+            modifier = Modifier.layout { measurable, constraints ->
+                val logoPx = computePlaceholderLogoSizePx(
+                    maxWidthPx = constraints.maxWidth,
+                    maxHeightPx = constraints.maxHeight,
+                    maxLogoPx = PLACEHOLDER_LOGO_MAX_SIZE.roundToPx(),
+                )
+                val placeable = measurable.measure(Constraints.fixed(logoPx, logoPx))
+                layout(placeable.width, placeable.height) {
+                    placeable.placeRelative(0, 0)
+                }
+            },
         )
     }
 }

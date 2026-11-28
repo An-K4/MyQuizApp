@@ -27,7 +27,7 @@ Bảng thể hiện phân lô cân bằng L0–L4 thay cho số lô theo chuyên
 | [ ] | T17 | 3 | Tương thích tra phòng và lifecycle socket có kiểm chứng | T01, T10, T16 | Chưa bắt đầu; BUG-ANDROID-01 cần sửa trước phép đo ACK |
 | [ ] | T18 | 1 | Đo và tối ưu Coil/cache ảnh | T01 | Chưa bắt đầu |
 | [ ] | T19 | 1 | Startup và Baseline Profile có benchmark | T01, T04 | Chưa bắt đầu |
-| [ ] | T20 | 1 | Đo/sửa điểm nghẽn Compose và frame | T01 | Đã đo 5 lượt baseline Home; đang tìm hotspot, after NOT RUN |
+| [ ] | T20 | 1 | Đo/sửa điểm nghẽn Compose và frame | T01 | Chờ kiểm thử/PR: đã phân tích trace, bỏ `BoxWithConstraints` ở `RemoteImagePlaceholder`, thêm `contentType`/`remember` ở Home; unit test/lint/build PASS; đã đo 5 lượt after + trace after (còn caveat nhiệt độ/`High input latency`) |
 | [ ] | T21 | 2 | Rà rò bộ nhớ theo lifecycle | T01 | Chưa bắt đầu |
 | [ ] | T22 | 4 | R8, signing và smoke test release | T07–T15 | Chưa bắt đầu |
 | [ ] | T23 | 4 | Đo after và so sánh hiệu năng | T01, T04, T17–T21, T26–T27 | Chưa bắt đầu |
@@ -229,8 +229,9 @@ Knowledge: [kn_28](../knowledge/kn_28_lot_5_performance_release.md). Gate: từn
 
 ### T20 — Giao diện và frame
 **Vị trí:** Compose Home/Discover và màn hotspot thực tế, `core/ui/`. **Phụ thuộc:** T01.
-- [ ] Dùng cùng kịch bản scroll đo frame time/jank/FPS và xác định hotspot recomposition/layout; test chức năng và state trước thay đổi.
-- [ ] Chỉnh điểm nghẽn có bằng chứng (stable keys/state/read scope nếu phù hợp). **Đạt:** UI test/smoke pass và dữ liệu before/after, hoặc ghi không tìm thấy cơ hội.
+**Trạng thái:** Chờ kiểm thử/PR trên nhánh `work/t20-home-frame`. Đã phân tích trace before (`tools/output/t20-trace-20261128-183850-446`), sửa `RemoteImage.kt` (bỏ `BoxWithConstraints` sang `Box` + `Modifier.layout`), `HomeScreen.kt` (`contentType` + `remember(uiState.homeSections)`), `HomeSectionRow.kt` (`contentType`), thêm unit test `RemoteImagePlaceholderSizingTest`. Đã chạy `:core:ui:testDebugUnitTest`, `:feature:home:testDebugUnitTest`, `:core:ui:lintDebug`, `:feature:home:lintDebug`, `:app:assembleDebug` PASS và cài đè debug (`APK SHA-256: 9F1376ED...`) đo 5 lượt after + trace after trên Live 4 (Android 11); chi tiết và caveat (`High input latency` 548–586 vs 0–32, nhiệt độ 32,1°C vs 29,0°C) ghi tại [04_baseline_before.md](../optimization-report/04_baseline_before.md#t20--phân-tích-trace-tối-ưu-và-đo-after-28112026). Chưa chạy GitHub CI và chưa merge.
+- [x] Dùng cùng kịch bản scroll đo frame time/jank và xác định hotspot recomposition/layout qua system trace (`compose:lazy:prefetch:measure` 19–35,6 ms, `BoxWithConstraints` subcomposition, `Compose:deactivate` thiếu `contentType`); bổ sung unit test sizing trước khi bàn giao.
+- [x] Chỉnh điểm nghẽn có bằng chứng và thu dữ liệu after 5 lượt + trace after (`Compose:recompose` trong measure 36→20, `Compose:deactivate` 89,55→38,81 ms, `outOfFrameExecutor` 63,52→27,38 ms, gián đoạn >30 ms 11→2; `gfxinfo` jank trung vị 8,98%→0,37% kèm caveat môi trường). **Đạt:** chờ user review, CI PR và smoke test xác nhận trước khi merge.
 
 ### T21 — Rò bộ nhớ
 **Vị trí:** lifecycle Activity/Compose/socket được đo, debug-only tooling nếu cần. **Phụ thuộc:** T01.

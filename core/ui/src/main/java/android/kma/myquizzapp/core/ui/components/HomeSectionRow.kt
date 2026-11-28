@@ -97,7 +97,8 @@ fun HomeSectionRow(
         ) {
             items(
                 items = section.items,
-                key = { it.id }
+                key = { it.id },
+                contentType = { CONTENT_TYPE_QUIZ_CARD }
             ) { quiz ->
                 DiscoveryQuizCard(
                     title = quiz.quizName,
@@ -111,6 +112,8 @@ fun HomeSectionRow(
         }
     }
 }
+
+private const val CONTENT_TYPE_QUIZ_CARD = "discovery-quiz-card"
 
 @Preview(name = "Home Section States Light", showBackground = true, widthDp = 390)
 @Preview(

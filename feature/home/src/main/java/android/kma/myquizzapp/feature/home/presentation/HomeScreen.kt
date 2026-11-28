@@ -243,24 +243,27 @@ private fun HomeFeed(
     modifier: Modifier = Modifier
 ) {
     val homeError = uiState.homeError
+    val continueSection = remember(uiState.homeSections) { uiState.continueSection }
+    val discoverySections = remember(uiState.homeSections) { uiState.discoverySections }
+    val firstDiscoveryKey = discoverySections.firstOrNull()?.sectionKey
     LazyColumn(
         modifier = modifier,
         state = listState,
         verticalArrangement = Arrangement.spacedBy(24.dp),
         contentPadding = PaddingValues(top = 20.dp, bottom = 24.dp)
     ) {
-        item(key = KEY_ROOM_CODE) {
+        item(key = KEY_ROOM_CODE, contentType = CONTENT_TYPE_ROOM_CODE) {
             Box(modifier = Modifier.padding(horizontal = 20.dp)) {
                 roomCodeCard()
             }
         }
 
         when {
-            uiState.isLoadingHome -> item(key = KEY_DISCOVER_STATUS) {
+            uiState.isLoadingHome -> item(key = KEY_DISCOVER_STATUS, contentType = CONTENT_TYPE_DISCOVER_STATUS) {
                 DiscoverStatusCard { CircularProgressIndicator() }
             }
 
-            homeError != null -> item(key = KEY_DISCOVER_STATUS) {
+            homeError != null -> item(key = KEY_DISCOVER_STATUS, contentType = CONTENT_TYPE_DISCOVER_STATUS) {
                 DiscoverStatusCard {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -277,7 +280,7 @@ private fun HomeFeed(
                 }
             }
 
-            uiState.homeSections.isEmpty() -> item(key = KEY_DISCOVER_STATUS) {
+            uiState.homeSections.isEmpty() -> item(key = KEY_DISCOVER_STATUS, contentType = CONTENT_TYPE_DISCOVER_STATUS) {
                 DiscoverStatusCard {
                     Text("Không có nội dung", style = MaterialTheme.typography.bodyLarge)
                 }
@@ -287,25 +290,27 @@ private fun HomeFeed(
                 // 1) "Tiếp tục chơi" ghim trên đầu (xem HomeUiState.continueSection).
                 //    KHÔNG có "Xem thêm": danh sách này sắp theo `last_played_at`
                 //    của riêng user, không endpoint feed nào phân trang được nó.
-                uiState.continueSection?.let { section ->
-                    item(key = section.sectionKey) {
+                continueSection?.let { section ->
+                    item(key = section.sectionKey, contentType = CONTENT_TYPE_SECTION_ROW) {
                         HomeSectionRow(section = section, onQuizClick = onQuizClick)
                     }
                 }
 
                 // 2) Các section gợi ý, đúng thứ tự backend sắp.
-                items(uiState.discoverySections, key = { it.sectionKey }) { section ->
-                    HomeSectionRow(
-                        section = section,
-                        onQuizClick = onQuizClick,
-                        eyebrowText = if (section.sectionKey == uiState.discoverySections.firstOrNull()?.sectionKey) "QUIZ NỔI BẬT" else null,
-                        onSeeMore = if (section.hasSeeMore) {
+                items(
+                    items = discoverySections,
+                    key = { it.sectionKey },
+                    contentType = { CONTENT_TYPE_SECTION_ROW },
+                ) { section ->
+                    val onSeeMore = remember(section, onNavigateToDiscover) {
+                        if (section.hasSeeMore) {
+                            val topic = section.discoverTopic
                             {
                                 onNavigateToDiscover(
                                     section.sectionKey,
                                     section.sectionType,
                                     section.title,
-                                    section.discoverTopic
+                                    topic
                                 )
                             }
                         } else {
@@ -313,11 +318,17 @@ private fun HomeFeed(
                             // như một danh sách được chọn sẵn, không phải bị hỏng.
                             null
                         }
+                    }
+                    HomeSectionRow(
+                        section = section,
+                        onQuizClick = onQuizClick,
+                        eyebrowText = if (section.sectionKey == firstDiscoveryKey) "QUIZ NỔI BẬT" else null,
+                        onSeeMore = onSeeMore
                     )
                 }
 
                 // 3) Lối vào màn Khám phá đầy đủ (nhiều section hơn Trang chủ).
-                item(key = KEY_DISCOVER_ALL) {
+                item(key = KEY_DISCOVER_ALL, contentType = CONTENT_TYPE_DISCOVER_ALL) {
                     CustomClickableText(
                         "Khám phá tất cả",
                         { onNavigateToDiscover(null, null, null, null) },
@@ -359,6 +370,12 @@ private fun DiscoverStatusCard(content: @Composable () -> Unit) {
 private const val KEY_ROOM_CODE = "room-code"
 private const val KEY_DISCOVER_STATUS = "discover-status"
 private const val KEY_DISCOVER_ALL = "discover-all"
+
+// Phân loại slot để LazyColumn chỉ tái sử dụng composition giữa các item cùng cấu trúc.
+private const val CONTENT_TYPE_ROOM_CODE = "room-code"
+private const val CONTENT_TYPE_DISCOVER_STATUS = "discover-status"
+private const val CONTENT_TYPE_SECTION_ROW = "section-row"
+private const val CONTENT_TYPE_DISCOVER_ALL = "discover-all"
 
 /** Đủ cao để khối trạng thái trông như một khu vực nội dung, không phải một dòng lỗi. */
 private const val DISCOVER_STATUS_MIN_HEIGHT = 200
