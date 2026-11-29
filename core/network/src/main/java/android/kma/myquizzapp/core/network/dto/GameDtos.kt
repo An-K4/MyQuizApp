@@ -244,9 +244,31 @@ data class RoomLookupResponseDto(val session: LobbySnapshotDto) {
  * ngoài `id`/`player_name` nên cả hai dạng đều parse được — dùng lại đúng DTO của
  * socket `lobby:updated` để lobby REST và lobby socket không lệch schema.
  */
+/**
+ * Public session projection returned by `GET /games/{code}` (`publicSession` in backend).
+ * Unlike [GameSessionDto] used by `POST /games`, public lookup omits `quiz_snapshot_id` (BUG-ANDROID-01).
+ */
+@Serializable
+data class PublicGameSessionDto(
+    val id: Long,
+    @SerialName("quiz_snapshot_id") val quizSnapshotId: Long? = null,
+    @SerialName("session_name") val sessionName: String,
+    @SerialName("session_code") val sessionCode: String,
+    @SerialName("session_host") val sessionHost: Long? = null,
+    @SerialName("total_players") val totalPlayers: Int = 0,
+    @SerialName("total_questions") val totalQuestions: Int,
+    @SerialName("session_status") val sessionStatus: SessionStatus,
+    @SerialName("game_mode") val gameMode: GameMode,
+    val config: GameConfig,
+    @SerialName("current_question_index") val currentQuestionIndex: Int = -1,
+    @SerialName("current_phase") val currentPhase: String = "lobby",
+    @SerialName("phase_ends_at") val phaseEndsAt: String? = null,
+    @SerialName("quiz_id") val quizId: Long? = null
+)
+
 @Serializable
 data class LobbySnapshotDto(
-    val session: GameSessionDto,
+    val session: PublicGameSessionDto,
     val players: List<LobbyPlayerDto> = emptyList()
 ) {
     fun toDomain(): RoomLookup = with(session) {
