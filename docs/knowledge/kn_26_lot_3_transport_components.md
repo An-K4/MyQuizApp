@@ -12,3 +12,8 @@
 ## Khi thực hiện
 
 Bổ sung kết luận được kiểm chứng, phạm vi client và hướng phục hồi khi chứng chỉ đổi. Không lưu certificate private key, token hay thông tin cá nhân.
+
+### Đã kiểm chứng sau T12 & T13 (`fc263fa`)
+
+- **T13 (PR #15):** Merged manifest release không có quyền storage rộng; chỉ export `MainActivity`, `RevocationBoundService` (guarded by `REVOCATION_NOTIFICATION`) và `ProfileInstallReceiver` (guarded by `DUMP`); `PreviewActivity` chỉ có trong debug. `ContentResolver.openInputStream` hỗ trợ cả `file://` và `android.resource://`, nên `AvatarImagePreparer` và `ImageCompressor` đã khóa allowlist chỉ nhận `content://`.
+- **T12 (PR #16):** `PasswordResetDeepLinkParser` bắt buộc `Intent.ACTION_VIEW`, `https`, host `myquizz.dpdns.org`, không port/userInfo, path đúng `/reset-password` hoặc `/reset-password/link`, token `8..512` ký tự `[A-Za-z0-9._~-]+`, đồng thời xóa `intent.data` và `deepLinkToken` sau consume để tránh replay khi xoay màn hình. Trên Live 4 (Android 11), `dumpsys package domain-preferred-apps` báo `Status: ask` (chưa `always`), xác nhận domain verification live còn phụ thuộc B3 (`assetlinks.json`).
