@@ -17,23 +17,23 @@ Bảng thể hiện phân lô cân bằng L0–L4 thay cho số lô theo chuyên
 | [ ] | T07 | 2 | Mã hóa cookie bằng Keystore và migration | T05, T06 | Chưa bắt đầu |
 | [ ] | T08 | 2 | Chính sách backup/restore dữ liệu bảo mật | T07 | Chưa bắt đầu |
 | [ ] | T09 | 2 | Tích hợp C04 guestToken có bảo vệ | T07, B1 | Chưa bắt đầu |
-| [ ] | T10 | 3 | Tách Dev/Production và kiểm soát HTTPS/WSS | — | Chưa bắt đầu |
-| [ ] | T11 | 3 | Pinning API và socket, chính sách host upload | T10, Backend | Chưa bắt đầu |
+| [ ] | T10 | 3 | Tách Dev/Production và kiểm soát HTTPS/WSS | — | Đã merge PR #21 (`f1dbd5d`); `network_security_config` tách debug/release + `HttpsOnlyInterceptor` + `TransportSecurityPolicyTest` PASS; chưa smoke release |
+| [ ] | T11 | 3 | Pinning API và socket, chính sách host upload | T10, Backend | Chưa bắt đầu (BLOCKED B2: cần SPKI/backup pin từ Backend) |
 | [ ] | T12 | 1 | Bảo vệ deep link/reset Intent | —, xác nhận domain | Đã merge PR #16 (`45f81aa`); unit test/lint/build PASS; App Link trên Live 4 báo `Status: ask` (domain verification còn BLOCKED B3) |
 | [ ] | T13 | 1 | Audit permission/component/URI | — | Đã merge PR #15 (`a9d9b9d`); audit merged manifest debug/release + chặn URI ngoài `content://`; còn test cross-app URI thiết bị |
-| [ ] | T14 | 3 | Kiểm tra ảnh quiz trước upload | T03, T10 | Chưa bắt đầu |
-| [ ] | T15 | 3 | Kiểm tra ảnh avatar trước upload | T03, T10 | Chưa bắt đầu |
+| [ ] | T14 | 3 | Kiểm tra ảnh quiz trước upload | T03, T10 | Chờ PR/merge (`work/t14-quiz-image-validation` `bbd3bfd`): kiểm tra magic bytes JPEG/PNG/WebP + downscale/chặn >2 MiB trước presign/PUT; unit test/lint PASS |
+| [ ] | T15 | 3 | Kiểm tra ảnh avatar trước upload | T03, T10 | Chờ PR/merge (`work/t15-avatar-image-validation` `0c1dccd`): kiểm tra magic bytes đầu vào/đầu ra JPEG + chặn >2 MiB trước presign/PUT; unit test/lint PASS |
 | [ ] | T16 | 3 | Hợp đồng chống gian lận và xác thực môi trường | Backend | Chưa bắt đầu |
-| [ ] | T17 | 3 | Tương thích tra phòng và lifecycle socket có kiểm chứng | T01, T10, T16 | Chưa bắt đầu; BUG-ANDROID-01 cần sửa trước phép đo ACK |
+| [ ] | T17 | 3 | Tương thích tra phòng và lifecycle socket có kiểm chứng | T01, T10, T16 | Chờ PR/merge lát cắt DTO/ACK (`work/t17-socket-bug01-ack` `9710a30`): sửa `BUG-ANDROID-01` (`PublicGameSessionDto`), thêm test ACK payload/timeout; chờ E2E đo ACK trên thiết bị |
 | [ ] | T18 | 1 | Đo và tối ưu Coil/cache ảnh | T01 | Đã merge PR #17 (`fc263fa`); `AppImageLoader` giới hạn 20% RAM/50 MiB disk, `respectCacheHeaders=false`; mẫu kiểm chứng warm-disk PSS PASS, chưa đo cold-cache nhiều lượt |
 | [ ] | T19 | 1 | Startup và Baseline Profile có benchmark | T01, T04 | Chưa bắt đầu |
 | [ ] | T20 | 1 | Đo/sửa điểm nghẽn Compose và frame | T01 | Đã merge PR #14 (`27e767e`); đã đo 5 lượt after + trace after (kèm caveat `High input latency`/nhiệt độ), chờ smoke/release |
-| [ ] | T21 | 2 | Rà rò bộ nhớ theo lifecycle | T01 | Chưa bắt đầu |
+| [ ] | T21 | 2 | Rà rò bộ nhớ theo lifecycle | T01 | Đã merge PR #19 (`d2b7307`); kiểm tra xoay 4 lần + bg/fg trên Live 4 không rò Activity (`Activities: 1`, `PSS: 166,024 KB`), sửa cleanup socket cũ + `GameSocketClientLifecycleTest` PASS |
 | [ ] | T22 | 4 | R8, signing và smoke test release | T07–T15 | Chưa bắt đầu |
 | [ ] | T23 | 4 | Đo after và so sánh hiệu năng | T01, T04, T17–T21, T26–T27 | Chưa bắt đầu |
 | [ ] | T24 | 4 | Regression bảo mật và UAT | T02–T17, T22 | Chưa bắt đầu |
 | [ ] | T25 | 4 | Báo cáo hai môn, bằng chứng và giới hạn | T23, T24 | Chưa bắt đầu |
-| [ ] | T26 | 3 | Đo và tối ưu request REST có bằng chứng | T01 | Chưa bắt đầu |
+| [ ] | T26 | 3 | Đo và tối ưu request REST có bằng chứng | T01 | Đã merge PR #20 (`99da7e0`); debounce tìm kiếm Thư viện 300ms (gõ nhanh 7 ký tự giảm 7→1 request), unit test/lint PASS; chưa chụp Network Inspector after |
 | [ ] | T27 | 3 | Đo và tối ưu tiêu hao năng lượng | T01, T17 | Chưa bắt đầu |
 
 ## Phân lô cân bằng và mốc báo cáo gần

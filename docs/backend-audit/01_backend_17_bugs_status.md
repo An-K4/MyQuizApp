@@ -596,7 +596,7 @@ Chuẩn hóa một shape duy nhất cho lựa chọn và cập nhật đồng th
 
 ## BUG-ANDROID-01 — Không mở được cấu hình phòng do lệch DTO tra phòng
 
-- **Trạng thái:** OPEN, chưa sửa; theo dõi xử lý ở T17, lô 4 của [roadmap](../roadmap/04_security_performance_plan.md). Đây là bug tương thích Android–Backend bổ sung, không thay đổi số lượng hay trạng thái 17 bug Backend ở trên; liên quan BUG-05 nhưng không đồng nhất với vấn đề lớp lồng.
+- **Trạng thái:** Đã sửa DTO trên nhánh `work/t17-socket-bug01-ack` (`9710a30`, tách `PublicGameSessionDto` cho `GET /games/{code}` + regression test `GameDtosTest` PASS), chờ merge vào `main` và kiểm thử E2E/đo ACK trên thiết bị thật. Đây là bug tương thích Android–Backend bổ sung, không thay đổi số lượng hay trạng thái 17 bug Backend ở trên; liên quan BUG-05 nhưng không đồng nhất với vấn đề lớp lồng.
 - **Tái hiện:** tạo phòng với vai trò Host, vào phòng chờ và chọn Sửa cấu hình phòng. Giao diện báo chưa tải được thiết lập và chỉ cho thử lại.
 - **Bằng chứng 24/11/2026:** trên Live 4 / Android 11, bản debug gắn `SocketDiag`, tạo phòng và host-token thành công, Socket kết nối và nhận `lobby:updated`, `game:state`, `leaderboard:host`. Khi tra phòng, log lặp lại `MissingFieldException`, `fields=quiz_snapshot_id`, `path=$.data.session.session`. Log không ghi payload hay token; phiên bản Backend đang triển khai chưa xác minh. Không suy mã HTTP của lookup từ callback lỗi parse.
 - **Đối chiếu:** Android `GameSessionDto` bắt buộc `quiz_snapshot_id`; Backend local `37038f6` trả `publicSession` không có trường đó. Hình dạng lồng hiện tại vẫn được Android xử lý; không kết luận cần thay cấu trúc lồng hay thay Backend chỉ từ lỗi này.
