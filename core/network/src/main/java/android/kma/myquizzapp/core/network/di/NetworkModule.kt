@@ -12,6 +12,8 @@ import android.kma.myquizzapp.core.network.cookie.CredentialStampInterceptor
 import android.kma.myquizzapp.core.network.cookie.CredentialCookieInterceptor
 import android.kma.myquizzapp.core.network.cookie.TokenAuthenticator
 import android.kma.myquizzapp.core.network.result.ResultCallAdapterFactory
+import android.kma.myquizzapp.core.network.security.HttpsOnlyInterceptor
+import android.kma.myquizzapp.core.network.security.TransportSecurityPolicy
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -55,6 +57,7 @@ object NetworkModule {
         OkHttpClient.Builder()
             .cookieJar(CookieJar.NO_COOKIES)
             .authenticator(tokenAuthenticator)
+            .addInterceptor(HttpsOnlyInterceptor(allowCleartext = false))
             .addInterceptor(stampInterceptor)
             .addNetworkInterceptor(cookieInterceptor)
             .addInterceptor(SafeHttpLogger())
@@ -66,7 +69,7 @@ object NetworkModule {
     @Singleton
     fun provideRetrofit(json: Json, okHttpClient: OkHttpClient): Retrofit =
         Retrofit.Builder()
-            .baseUrl(BuildConfig.BASE_URL)   // BuildConfig của core:network — không phải của app
+            .baseUrl(TransportSecurityPolicy.requireSecureApiBaseUrl(BuildConfig.BASE_URL))
             .client(okHttpClient)
             .addCallAdapterFactory(ResultCallAdapterFactory(json))   // unwrap → Result
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
@@ -209,6 +212,7 @@ object NetworkModule {
     @Singleton
     fun provideRawUploadOkHttpClient(): OkHttpClient =
         OkHttpClient.Builder()
+            .addInterceptor(HttpsOnlyInterceptor(allowCleartext = false))
             .connectTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)

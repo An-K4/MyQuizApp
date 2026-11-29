@@ -4,6 +4,7 @@ import android.content.Context
 import android.kma.myquizzapp.core.common.model.DisconnectReason
 import android.kma.myquizzapp.core.common.model.GameEvent
 import android.kma.myquizzapp.core.network.BuildConfig
+import android.kma.myquizzapp.core.network.security.TransportSecurityPolicy
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -177,7 +178,8 @@ class GameSocketClient internal constructor(
             reconnectionDelay = RECONNECT_DELAY_MS
         }
 
-        val socket = socketFactory(BuildConfig.SOCKET_URL + GameSocketEvents.NAMESPACE, options)
+        val secureSocketBase = TransportSecurityPolicy.requireSecureSocketUrl(BuildConfig.SOCKET_URL)
+        val socket = socketFactory(secureSocketBase + GameSocketEvents.NAMESPACE, options)
         val connectErrorCount = AtomicInteger(0)
         socketRef.getAndSet(socket)?.let { previous ->
             if (previous !== socket) {
