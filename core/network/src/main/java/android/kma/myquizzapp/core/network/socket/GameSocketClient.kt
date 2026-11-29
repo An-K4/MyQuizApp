@@ -38,12 +38,111 @@ import kotlin.coroutines.resume
  * awaitClose khi collector dừng (ViewModel clear / screen rời khỏi backstack). Không
  * có socket nào tồn tại ngoài vòng đời của Flow.
  */
-class GameSocketClient @Inject constructor(
-    @ApplicationContext context: Context,
-    private val mapper: GameEventMapper
+internal interface ManagedSocket {
+    fun on(event: String, listener: (Array<out Any?>) -> Unit)
+    fun off()
+    fun connect()
+    fun disconnect()
+    fun connected(): Boolean
+    fun emit(event: String, payload: JSONObject?)
+    fun emitWithAck(event: String, args: Array<Any>, ack: Ack)
+}
+
+internal interface SocketNetworkObserver {
+    fun hasValidatedNetwork(): Boolean
+    fun register(onValidatedAvailable: () -> Unit): () -> Unit
+}
+
+private class SocketIoManagedSocket(private val delegate: Socket) : ManagedSocket {
+    override fun on(event: String, listener: (Array<out Any?>) -> Unit) {
+        delegate.on(event) { args -> listener(args) }
+    }
+
+    override fun off() {
+        delegate.off()
+    }
+
+    override fun connect() {
+        delegate.connect()
+    }
+
+    override fun disconnect() {
+        delegate.disconnect()
+    }
+
+    override fun connected(): Boolean = delegate.connected()
+
+    override fun emit(event: String, payload: JSONObject?) {
+        if (payload == null) delegate.emit(event) else delegate.emit(event, payload)
+    }
+
+    override fun emitWithAck(event: String, args: Array<Any>, ack: Ack) {
+        delegate.emit(event, args, ack)
+    }
+}
+
+private class AndroidSocketNetworkObserver(
+    private val connectivityManager: ConnectivityManager,
+) : SocketNetworkObserver {
+    override fun hasValidatedNetwork(): Boolean {
+        val network = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    override fun register(onValidatedAvailable: () -> Unit): () -> Unit {
+        val networkValidated = AtomicBoolean(hasValidatedNetwork())
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(
+                network: Network,
+                capabilities: NetworkCapabilities
+            ) {
+                val isValidated =
+                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                val wasValidated = networkValidated.getAndSet(isValidated)
+                if (isValidated && !wasValidated) {
+                    onValidatedAvailable()
+                }
+            }
+
+            override fun onLost(network: Network) {
+                networkValidated.set(hasValidatedNetwork())
+            }
+
+            override fun onUnavailable() {
+                networkValidated.set(false)
+            }
+        }
+        val registered = runCatching {
+            connectivityManager.registerDefaultNetworkCallback(callback)
+        }.onFailure {
+            Timber.w("Không thể theo dõi trạng thái mạng; dùng retry của Socket.IO")
+        }.isSuccess
+        return {
+            if (registered) {
+                runCatching { connectivityManager.unregisterNetworkCallback(callback) }
+            }
+        }
+    }
+}
+
+class GameSocketClient internal constructor(
+    private val networkObserver: SocketNetworkObserver,
+    private val mapper: GameEventMapper,
+    private val socketFactory: (String, IO.Options) -> ManagedSocket,
 ) {
-    private val connectivityManager = checkNotNull(
-        context.getSystemService(ConnectivityManager::class.java)
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        mapper: GameEventMapper,
+    ) : this(
+        networkObserver = AndroidSocketNetworkObserver(
+            checkNotNull(context.getSystemService(ConnectivityManager::class.java))
+        ),
+        mapper = mapper,
+        socketFactory = { url, options -> SocketIoManagedSocket(IO.socket(url, options)) },
     )
 
     /**
@@ -52,7 +151,7 @@ class GameSocketClient @Inject constructor(
      * Dùng AtomicReference vì callback của socket.io chạy trên thread riêng của nó,
      * còn [emit] được gọi từ coroutine của ViewModel.
      */
-    private val socketRef = AtomicReference<Socket?>(null)
+    private val socketRef = AtomicReference<ManagedSocket?>(null)
 
     /**
      * Mở kết nối và phát event. Cold flow — mỗi lần collect là một kết nối mới.
@@ -78,10 +177,14 @@ class GameSocketClient @Inject constructor(
             reconnectionDelay = RECONNECT_DELAY_MS
         }
 
-        val socket = IO.socket(BuildConfig.SOCKET_URL + GameSocketEvents.NAMESPACE, options)
+        val socket = socketFactory(BuildConfig.SOCKET_URL + GameSocketEvents.NAMESPACE, options)
         val connectErrorCount = AtomicInteger(0)
-        val networkValidated = AtomicBoolean(connectivityManager.hasValidatedNetwork())
-        socketRef.set(socket)
+        socketRef.getAndSet(socket)?.let { previous ->
+            if (previous !== socket) {
+                previous.off()
+                previous.disconnect()
+            }
+        }
 
         socket.on(Socket.EVENT_CONNECT) {
             connectErrorCount.set(0)
@@ -118,38 +221,15 @@ class GameSocketClient @Inject constructor(
             }
         }
 
-        val networkCallback = object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(
-                network: Network,
-                capabilities: NetworkCapabilities
-            ) {
-                val isValidated =
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                val wasValidated = networkValidated.getAndSet(isValidated)
-                if (isValidated && !wasValidated && !socket.connected()) {
-                    connectErrorCount.set(0)
-                    Timber.d("Mạng đã sẵn sàng; kết nối lại socket /game")
-                    socket.connect()
-                }
-            }
-
-            override fun onLost(network: Network) {
-                networkValidated.set(connectivityManager.hasValidatedNetwork())
-            }
-
-            override fun onUnavailable() {
-                networkValidated.set(false)
+        val unregisterNetwork = networkObserver.register {
+            if (!socket.connected()) {
+                connectErrorCount.set(0)
+                Timber.d("Mạng đã sẵn sàng; kết nối lại socket /game")
+                socket.connect()
             }
         }
 
-        val callbackRegistered = runCatching {
-            connectivityManager.registerDefaultNetworkCallback(networkCallback)
-        }.onFailure {
-            Timber.w("Không thể theo dõi trạng thái mạng; dùng retry của Socket.IO")
-        }.isSuccess
-
-        if (networkValidated.get() || !callbackRegistered) {
+        if (networkObserver.hasValidatedNetwork()) {
             socket.connect()
         } else {
             Timber.d("Chờ mạng được xác thực trước khi kết nối socket /game")
@@ -157,9 +237,7 @@ class GameSocketClient @Inject constructor(
 
         awaitClose {
             Timber.d("Dóng socket /game")
-            if (callbackRegistered) {
-                runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
-            }
+            unregisterNetwork()
             socket.off()
             socket.disconnect()
             socketRef.compareAndSet(socket, null)
@@ -176,7 +254,7 @@ class GameSocketClient @Inject constructor(
             Timber.w("Bỏ qua emit %s: chưa có socket", event)
             return
         }
-        if (payload == null) socket.emit(event) else socket.emit(event, payload)
+        socket.emit(event, payload)
     }
 
     /**
@@ -209,7 +287,7 @@ class GameSocketClient @Inject constructor(
         val args = arrayOf<Any>(payload ?: JSONObject())
         val result = withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine<SocketAckResult> { continuation ->
-                socket.emit(event, args, Ack { ackArgs ->
+                socket.emitWithAck(event, args, Ack { ackArgs ->
                     val raw = ackArgs?.firstOrNull()?.toString().orEmpty()
                     // Callback của socket.io chạy trên thread riêng: nếu coroutine đã
                     // bị hủy (rời màn hình) thì resume sẽ ném IllegalStateException.
@@ -229,13 +307,6 @@ class GameSocketClient @Inject constructor(
     /** Ngắt kết nối chủ động (rời lobby) mà không cần hủy Flow. */
     fun disconnect() {
         socketRef.get()?.disconnect()
-    }
-
-    private fun ConnectivityManager.hasValidatedNetwork(): Boolean {
-        val network = activeNetwork ?: return false
-        val capabilities = getNetworkCapabilities(network) ?: return false
-        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }
 
     private fun String?.toDisconnectReason(): DisconnectReason = when (this) {
