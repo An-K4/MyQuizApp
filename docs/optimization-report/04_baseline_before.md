@@ -104,6 +104,58 @@
 - Người dùng quan sát cả Hoạt động và Hồ sơ quay loading liên tục; Home và Thư viện hiển thị badge mất kết nối. Sau bật lại Wi-Fi, người dùng xác nhận hai màn hình không tự phục hồi. Chưa xác nhận tình trạng phiên hay kết quả sau khởi động lại app.
 - Đối chiếu tĩnh với mã: `SessionRepositoryImpl` giữ nguyên trạng thái khi `getCurrentUser` trả lỗi không thuộc nhóm kết thúc phiên; Activity hiển thị loading khi `Unknown` và Profile xác định `isLoading` theo `Unknown`. `AppNavGraph` làm mới phiên khi vào graph hoặc app trở lại foreground; `NetworkStatusViewModel` chỉ phơi bày trạng thái mạng, không gọi refresh khi mạng phục hồi. Điều này phù hợp hiện tượng, nhưng chưa xác minh riêng loại lỗi thực tế tại thiết bị.
 
+## T20 — baseline cuộn Home tự động 28/11/2026
+
+- Live 4 / Android 11, Home đã tải và đăng nhập, Wi-Fi theo người dùng, bản debug cài đè bằng `:app:installDebug` từ source `83dfb7a`; không đối chiếu hash APK. HEAD lúc đo `6ac4c97` chỉ phản ánh repo, không chứng minh APK đang chạy. Màn hình 1080×2340, vuốt dọc tại x=540 giữa y=1591 và y=866, mỗi swipe 700 ms; làm nóng 12 swipe xen kẽ. Trước mỗi lượt cố gắng đưa về đầu bằng 8 swipe và nghỉ 2 giây; reset `gfxinfo` rồi vuốt xen kẽ trong khoảng 30 giây. Người dùng xác nhận danh sách thực sự cuộn và trở về đầu giữa các lượt.
+- Mỗi lượt 18 swipe, thời gian vòng vuốt lần lượt 31,209; 31,247; 31,058; 31,178; 31,026 giây. `gfxinfo` thống kê frame toàn app trong khoảng đo, không phải FPS hiển thị hay chỉ riêng lúc ngón tay di chuyển.
+
+| Lượt | Tổng frame | Janky frame | Jank theo gfxinfo | Frame p50 (ms) | Frame p95 (ms) | Frame p99 (ms) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 958 | 96 | 10,02% | 11 | 19 | 73 |
+| 2 | 1038 | 86 | 8,29% | 11 | 18 | 57 |
+| 3 | 1074 | 72 | 6,70% | 11 | 17 | 22 |
+| 4 | 971 | 93 | 9,58% | 12 | 18 | 24 |
+| 5 | 1002 | 90 | 8,98% | 12 | 18 | 26 |
+
+- Trung vị tỷ lệ jank do `gfxinfo` báo trên 5 lượt: 8,98%, khoảng 6,70–10,02%. Các p50/p95/p99 trong bảng là phân vị frame của từng lượt, không phải phân vị giữa 5 lượt. Mẫu ít, không suy luận mức cải thiện hay nguyên nhân. Refresh rate, dataset cụ thể, cache, độ sáng và backend đang triển khai chưa được khóa/đo; giới hạn khả năng so sánh. Pin 43%/44%, nhiệt độ 32,1°C/31,9°C tại hai đầu đo, USB đang cấp nguồn; không suy tiêu hao pin.
+- Bản gốc raw nằm ngoài Git; bản sao và xác nhận quan sát nằm cục bộ trong `tools/output/t20-before-20261128-181053-519/`, thư mục này bị Git ignore và không đi kèm clone. Sau cải tiến cần đo lại cùng máy, build type, dataset, điều kiện và kịch bản, ghi rõ các yếu tố chưa kiểm soát. Không gộp với pilot T01 khác kịch bản.
+
+## T20 — phân tích trace, tối ưu và đo after 28/11/2026
+
+### Phân tích trace chẩn đoán (before vs after)
+
+- **Trace before:** thu bằng `tools/trace-t20-home.ps1` lúc 18:38 (30,48 giây, 18 swipe, TGID `5260`, raw cục bộ tại `tools/output/t20-trace-20261128-183850-446/home-trace.txt`, bị Git ignore). Đây là trace chẩn đoán có overhead, không thay thế `gfxinfo`.
+  - Điểm nghẽn chính: mỗi chu kỳ cuộn xuống prefetch `HomeSectionRow`, `compose:lazy:prefetch:measure` mất **19,0–35,57 ms** (trung bình ~22,8 ms trên 9 đợt đo nặng, tổng 207,49 ms trên 18 lần) nối ngay sau `compose:lazy:prefetch:compose` (~6 ms), gây **11 khoảng gián đoạn >30 ms** (tối đa 47,02 ms do prefetch) giữa các `Choreographer#doFrame`.
+  - Đối chiếu mã nguồn xác nhận hai nguyên nhân trực tiếp: (1) `RemoteImagePlaceholder` dùng `BoxWithConstraints` (`SubcomposeLayout`), tạo thêm lượt `Compose:recompose` lồng trong `AndroidOwner:measureAndLayout` (36 lượt trên 18 prefetch, 85,19 ms) khi `LazyRow` đo `DiscoveryQuizCard`; (2) `LazyColumn` trong `HomeScreen` và `LazyRow` trong `HomeSectionRow` chưa khai báo `contentType` giữa các item khác cấu trúc (`RoomCodeEntryCard`, `HomeSectionRow`, `CustomClickableText`), dẫn tới `AndroidOwner:outOfFrameExecutor` tốn 63,52 ms (tối đa 8,83 ms) cho `Compose:deactivate`/`Compose:onForgotten`, đồng thời `uiState.discoverySections` (`filterNot`) bị tính lặp lại trong item lambda.
+- **Thay đổi áp dụng (nhánh `work/t20-home-frame`):**
+  1. Thay `BoxWithConstraints` trong `core/ui/.../RemoteImage.kt` bằng `Box` + `Modifier.layout` (giữ nguyên tỉ lệ `0,9f` theo cạnh nhỏ, trần `192.dp`), thêm unit test `RemoteImagePlaceholderSizingTest`.
+  2. Thêm `contentType` cho toàn bộ item của `LazyColumn` (`HomeScreen.kt`) và `LazyRow` (`HomeSectionRow.kt`), đồng thời `remember(uiState.homeSections)` cho `continueSection`, `discoverySections` và `onSeeMore`.
+- **Trace after:** thu cùng `tools/trace-t20-home.ps1` lúc 23:01 sau cài đè debug mới (30,73 giây, TGID `8962`, raw cục bộ tại `tools/output/t20-trace-20261128-230112-795/home-trace.txt`).
+
+| Chỉ số trace chẩn đoán (UI thread) | Trace before (TGID 5260) | Trace after (TGID 8962) | Ghi chú |
+|---|---:|---:|---|
+| `Compose:recompose` trong `prefetch:measure` | 36 lượt (85,19 ms) | 20 lượt (74,70 ms) | Giảm từ 2,0 xuống 1,0 subcomposition/prefetch (loại bỏ `BoxWithConstraints`) |
+| `Compose:applyChanges` | 63 lượt (67,35 ms, p95 2,71 ms) | 50 lượt (46,96 ms, p95 1,34 ms) | Giảm 30% tổng thời gian, giảm 51% p95 |
+| `AndroidOwner:outOfFrameExecutor` | 18 lượt (63,52 ms, max 8,83 ms) | 18 lượt (27,38 ms, max 3,03 ms) | Giảm 57% tổng thời gian, giảm 66% max nhờ `contentType` |
+| `Compose:deactivate` / `onForgotten` | 89,55 ms / 78,10 ms | 38,81 ms / 32,11 ms | Giảm 57% / 59% |
+| Khoảng cách giữa 2 `doFrame` >30 ms (trong lúc cuộn) | 11 lần | 2 lần | Giảm mạnh số lần trễ VSync do prefetch |
+
+### Đo after cuộn Home tự động (5 lượt `gfxinfo`)
+
+- Thiết bị: Live 4 / Android 11, cùng tài khoản đăng nhập (không xóa dữ liệu/session), bản debug cài đè bằng `:app:installDebug` (APK SHA-256: `9F1376ED47900FC955FB890C796B3A47E2EEAE4239FBFEFD3AE5732908B83115`), chạy cùng script `tools/measure-t20-home.ps1 -Phase after` (1080×2340, x=540, y=1591↔866, 700 ms/swipe, 12 warmup, 5 lượt ~30 giây). Trước và sau loạt đo đã xác minh bằng `uiautomator` màn hình bật, Home đang hiển thị, cuộn xuống hiện `QUIZ NỔI BẬT`/`Xem thêm`/thẻ quiz và cuộn lên về đầu. Raw lưu cục bộ tại `tools/output/t20-after-20261128-225544-244/` (bị Git ignore).
+- Mỗi lượt 19 swipe, thời gian vòng vuốt lần lượt 30,840; 30,814; 30,687; 30,701; 30,700 giây. Pin 20%/20%, nhiệt độ 29,0°C/30,0°C, USB đang cấp nguồn (không suy tiêu hao pin).
+
+| Lượt | Tổng frame | Janky frame | Jank theo gfxinfo | Frame p50 (ms) | Frame p95 (ms) | Frame p99 (ms) | Slow UI | Missed Vsync | Deadline missed | High input latency |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1159 | 13 | 1,12% | 5 | 8 | 18 | 5 | 10 | 12 | 32 |
+| 2 | 1065 | 10 | 0,94% | 5 | 7 | 16 | 5 | 5 | 10 | 32 |
+| 3 | 1072 | 4 | 0,37% | 5 | 5 | 11 | 3 | 2 | 4 | 0 |
+| 4 | 1173 | 2 | 0,17% | 5 | 5 | 8 | 2 | 0 | 2 | 0 |
+| 5 | 1270 | 1 | 0,08% | 5 | 5 | 8 | 1 | 0 | 1 | 0 |
+
+- **So sánh trung vị 5 lượt (before → after):** jank `gfxinfo` **8,98% (6,70–10,02%) → 0,37% (0,08–1,12%)**; `Slow UI thread` **17 → 3**; `Frame deadline missed` **26 → 4**; p50 **11 → 5 ms**; p95 **18 → 5 ms**; p99 **26 → 11 ms**.
+- **Giới hạn và yếu tố gây nhiễu cần nêu rõ:** Ở đợt before (18:10, 32,1°C), `Number High input latency` là 548–586, trong khi đợt after (22:55, 29,0°C) chỉ là 0–32; đồng thời `Choreographer#doFrame` p50 cũng giảm (4,15 → 2,26 ms), có thể chịu ảnh hưởng của nhiệt độ/trạng thái nền thiết bị và bộ nhớ cache ảnh ấm. Vì vậy **không quy toàn bộ mức giảm jank `gfxinfo` cho riêng thay đổi code**; bằng chứng nhân quả trực tiếp cho thay đổi code nằm ở bảng so sánh trace (`Compose:recompose` trong measure giảm đúng từ 36→20, `Compose:deactivate` giảm 57%, `outOfFrameExecutor` giảm 57%, gián đoạn >30 ms giảm 11→2). Kiểm thử tự động đã chạy: `:core:ui:testDebugUnitTest`, `:feature:home:testDebugUnitTest`, `:core:ui:lintDebug`, `:feature:home:lintDebug`, `:app:assembleDebug` đều PASS; chưa chạy full CI trên GitHub hoặc bản release/profileable.
+
 ## Các số liệu còn thiếu
 
 | Nội dung | Trạng thái | Lý do / bước tiếp |
