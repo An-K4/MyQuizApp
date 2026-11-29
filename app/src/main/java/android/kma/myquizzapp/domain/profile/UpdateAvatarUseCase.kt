@@ -8,6 +8,7 @@ import android.kma.myquizzapp.core.common.repository.SessionRepository
 import android.kma.myquizzapp.core.common.repository.StorageRepository
 import android.kma.myquizzapp.core.common.repository.UserRepository
 import android.kma.myquizzapp.core.common.result.Result
+import android.kma.myquizzapp.core.common.validator.ImageUploadValidation
 import javax.inject.Inject
 
 sealed interface AvatarUpdateResult {
@@ -97,12 +98,9 @@ class UpdateAvatarUseCase @Inject constructor(
     }
 
     companion object {
-        const val MAX_BYTES = 2 * 1024 * 1024
+        const val MAX_BYTES = ImageUploadValidation.MAX_UPLOAD_BYTES
 
         internal fun hasJpegSignature(bytes: ByteArray): Boolean =
-            bytes.size >= 3 &&
-                bytes[0] == 0xFF.toByte() &&
-                bytes[1] == 0xD8.toByte() &&
-                bytes[2] == 0xFF.toByte()
+            ImageUploadValidation.hasJpegSignature(bytes)
     }
 }
