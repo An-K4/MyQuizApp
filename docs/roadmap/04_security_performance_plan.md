@@ -19,15 +19,15 @@ Bảng thể hiện phân lô cân bằng L0–L4 thay cho số lô theo chuyên
 | [ ] | T09 | 2 | Tích hợp C04 guestToken có bảo vệ | T07, B1 | Chưa bắt đầu |
 | [ ] | T10 | 3 | Tách Dev/Production và kiểm soát HTTPS/WSS | — | Chưa bắt đầu |
 | [ ] | T11 | 3 | Pinning API và socket, chính sách host upload | T10, Backend | Chưa bắt đầu |
-| [ ] | T12 | 1 | Bảo vệ deep link/reset Intent | —, xác nhận domain | Chưa bắt đầu |
-| [ ] | T13 | 1 | Audit permission/component/URI | — | Chưa bắt đầu |
+| [ ] | T12 | 1 | Bảo vệ deep link/reset Intent | —, xác nhận domain | Đã merge PR #16 (`45f81aa`); unit test/lint/build PASS; App Link trên Live 4 báo `Status: ask` (domain verification còn BLOCKED B3) |
+| [ ] | T13 | 1 | Audit permission/component/URI | — | Đã merge PR #15 (`a9d9b9d`); audit merged manifest debug/release + chặn URI ngoài `content://`; còn test cross-app URI thiết bị |
 | [ ] | T14 | 3 | Kiểm tra ảnh quiz trước upload | T03, T10 | Chưa bắt đầu |
 | [ ] | T15 | 3 | Kiểm tra ảnh avatar trước upload | T03, T10 | Chưa bắt đầu |
 | [ ] | T16 | 3 | Hợp đồng chống gian lận và xác thực môi trường | Backend | Chưa bắt đầu |
 | [ ] | T17 | 3 | Tương thích tra phòng và lifecycle socket có kiểm chứng | T01, T10, T16 | Chưa bắt đầu; BUG-ANDROID-01 cần sửa trước phép đo ACK |
-| [ ] | T18 | 1 | Đo và tối ưu Coil/cache ảnh | T01 | Chưa bắt đầu |
+| [ ] | T18 | 1 | Đo và tối ưu Coil/cache ảnh | T01 | Đã merge PR #17 (`fc263fa`); `AppImageLoader` giới hạn 20% RAM/50 MiB disk, `respectCacheHeaders=false`; mẫu kiểm chứng warm-disk PSS PASS, chưa đo cold-cache nhiều lượt |
 | [ ] | T19 | 1 | Startup và Baseline Profile có benchmark | T01, T04 | Chưa bắt đầu |
-| [ ] | T20 | 1 | Đo/sửa điểm nghẽn Compose và frame | T01 | Chờ kiểm thử/PR: đã phân tích trace, bỏ `BoxWithConstraints` ở `RemoteImagePlaceholder`, thêm `contentType`/`remember` ở Home; unit test/lint/build PASS; đã đo 5 lượt after + trace after (còn caveat nhiệt độ/`High input latency`) |
+| [ ] | T20 | 1 | Đo/sửa điểm nghẽn Compose và frame | T01 | Đã merge PR #14 (`27e767e`); đã đo 5 lượt after + trace after (kèm caveat `High input latency`/nhiệt độ), chờ smoke/release |
 | [ ] | T21 | 2 | Rà rò bộ nhớ theo lifecycle | T01 | Chưa bắt đầu |
 | [ ] | T22 | 4 | R8, signing và smoke test release | T07–T15 | Chưa bắt đầu |
 | [ ] | T23 | 4 | Đo after và so sánh hiệu năng | T01, T04, T17–T21, T26–T27 | Chưa bắt đầu |
@@ -179,14 +179,16 @@ Knowledge: [kn_26](../knowledge/kn_26_lot_3_transport_components.md). Gate: Dev/
 - [ ] Test CA hợp lệ/sai, pin đúng/sai, backup/rotation, WSS và debug override bằng endpoint test; đo latency so baseline. **Đạt:** release chặn sai pin trên các stack trong phạm vi, không làm hỏng host upload; thiếu backup/host/test thì BLOCKED, không tự bịa pin.
 
 ### T12 — Intent và App Link
-**Vị trí:** `app/src/main/AndroidManifest.xml`, `app/src/main/java/android/kma/myquizzapp/MainActivity.kt` và navigation reset. **Phụ thuộc:** B3 cho domain verification. Người dùng xác nhận từng tự test mở link email thật vào app; chưa có thông tin build/ngày hoặc kết quả xác minh domain, nên ghi nhận như evidence mở link do người dùng báo, không suy T12 đã hoàn tất.
-- [ ] Test action, scheme, host, path theo hợp đồng thật (bao gồm `/reset-password/link`), token rỗng/độc hại/hết hạn, intent explicit, app đang đóng/đang chạy/`onNewIntent`; không log hay để lộ token qua route lâu hơn cần thiết.
-- [ ] Siết xử lý hợp lệ mà không phá reset: link email → verify token đổi ticket → complete, giữ cả OTP fallback. User kiểm tra assetlinks, fingerprint ký và link từ email thực tế. **Đạt:** input giả không khởi động luồng sai; link hợp lệ và OTP hoạt động; test domain chưa xác minh là BLOCKED.
+**Vị trí:** `app/src/main/AndroidManifest.xml`, `app/src/main/java/android/kma/myquizzapp/MainActivity.kt` và navigation reset. **Phụ thuộc:** B3 cho domain verification.
+**Trạng thái:** Đã merge PR #16 (`45f81aa`, commit `77f7476`). Đã thêm `PasswordResetDeepLinkParser` + `PasswordResetDeepLinkParserTest`, siết manifest sang `path="/reset-password"` và `path="/reset-password/link"`, xóa `intent.data` và consume `deepLinkToken` qua `onDeepLinkConsumed`. `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` PASS. Kiểm tra trên Live 4 (`dumpsys package domain-preferred-apps`) cho thấy `myquizz.dpdns.org` ở `Status: ask` (chưa `always`).
+- [x] Test action, scheme, host, path theo hợp đồng thật (bao gồm `/reset-password/link`), token rỗng/độc hại/hết hạn, intent explicit; xóa `intent.data` và state sau consume, không log token.
+- [ ] Siết xử lý hợp lệ mà không phá reset: link email → verify token đổi ticket → complete, giữ cả OTP fallback. **BLOCKED (B3):** domain verification `assetlinks.json` trên live vẫn `Status: ask` và chưa test lại email thật sau sửa.
 
 ### T13 — Permissions, components và chia sẻ URI
 **Vị trí:** manifest app + merged manifest của dependencies, luồng Photo Picker/URI tại profile và quiz. **Phụ thuộc:** không.
-- [ ] Liệt kê permission và exported component ở debug/release merged manifest, xác minh tính cần thiết; kiểm thử explicit Intent và URI grant/truy cập chéo app với fixture an toàn.
-- [ ] Thu hẹp quyền và grant không cần thiết, bảo vệ component có thể nhận input; không thêm quyền lưu trữ tổng quát. **Đạt:** danh mục và test thiết bị có bằng chứng, không khẳng định khai thác khi chưa tái hiện.
+**Trạng thái:** Đã merge PR #15 (`a9d9b9d`, commit `a9f5506`). Đã audit merged manifest debug/release (`processDebugMainManifest`/`processReleaseMainManifest`): không có quyền storage rộng; release chỉ export `MainActivity`, `RevocationBoundService` (guarded by `REVOCATION_NOTIFICATION`), `ProfileInstallReceiver` (guarded by `DUMP`); `PreviewActivity` chỉ nằm trong debug. Đã thêm allowlist chỉ nhận `content://` trước `ContentResolver.openInputStream` tại `AvatarImagePreparer` và `ImageCompressor` kèm unit test. `:app:testDebugUnitTest`, `:feature:quiz-manage:testDebugUnitTest`, lint PASS.
+- [x] Liệt kê permission và exported component ở debug/release merged manifest, xác minh tính cần thiết; không thêm quyền lưu trữ tổng quát.
+- [ ] Kiểm thử explicit Intent và URI grant/truy cập chéo app thực tế trên thiết bị với fixture an toàn (chưa chạy trên thiết bị).
 
 ## Nhóm tra cứu — Input ảnh, game và socket
 
@@ -218,9 +220,10 @@ Knowledge: [kn_27](../knowledge/kn_27_lot_4_upload_socket.md). Gate: file sai b�
 Knowledge: [kn_28](../knowledge/kn_28_lot_5_performance_release.md). Gate: từng tối ưu chứng minh bằng đo hoặc kết luận không tối ưu; release/security/UAT và hai báo cáo có evidence và giới hạn.
 
 ### T18 — Coil và cache ảnh
-**Vị trí:** `app/.../MyQuizzApplication.kt`, cấu hình Coil hiện hữu và `core/ui/.../components/RemoteImage.kt`, `QuestionImage.kt`. **Phụ thuộc:** T01.
-- [ ] Đo cache cold/warm, traffic, PSS và cuộn ảnh trên cùng dataset; test thay avatar/ảnh không hiện stale sai phiên.
-- [ ] Điều chỉnh `ImageLoader`/cache/size theo Coil hiện tại nếu có lợi, không hứa tỷ lệ. **Đạt:** test memory/cache/privacy và kết quả before/after hoặc quyết định không đổi có bằng chứng.
+**Vị trí:** `app/.../MyQuizzApplication.kt`, `core/ui/.../image/AppImageLoader.kt`. **Phụ thuộc:** T01.
+**Trạng thái:** Đã merge PR #17 (`fc263fa`, commit `a1b4693`). Kiểm tra thực tế header ảnh S3/OCI trong `cache/image_cache/*.0` trên Live 4 cho thấy thiếu `Cache-Control`/`Expires`. Đã thêm `AppImageLoader` (memory cache `20%` heap, disk cache `50 MiB` tại `image_cache`, `respectCacheHeaders=false`, `crossfade=false`, OkHttp riêng không cookie timeout 15s) và `AppImageLoaderPolicyTest`. Unit test, lint và cài debug PASS; mẫu kiểm chứng warm-disk (N=1) trên Live 4: `TOTAL PSS 201,750 KB → 198,979 KB`, cache cũ 5,2 MB được giữ nguyên không lỗi.
+- [x] Khảo sát header/cache đĩa thực tế, cấu hình `ImageLoader`/cache và kiểm chứng warm-disk PSS/ổn định trên thiết bị.
+- [ ] Đo cold-cache traffic nhiều lượt (N≥5) và test thay avatar/ảnh mới trên thiết bị để xác nhận không hiện stale sai phiên.
 
 ### T19 — Startup/Baseline Profile
 **Vị trí:** startup `app/`, cấu hình Gradle/profile module nếu được phép. **Phụ thuộc:** T01, T04.
@@ -229,7 +232,7 @@ Knowledge: [kn_28](../knowledge/kn_28_lot_5_performance_release.md). Gate: từn
 
 ### T20 — Giao diện và frame
 **Vị trí:** Compose Home/Discover và màn hotspot thực tế, `core/ui/`. **Phụ thuộc:** T01.
-**Trạng thái:** Chờ kiểm thử/PR trên nhánh `work/t20-home-frame`. Đã phân tích trace before (`tools/output/t20-trace-20261128-183850-446`), sửa `RemoteImage.kt` (bỏ `BoxWithConstraints` sang `Box` + `Modifier.layout`), `HomeScreen.kt` (`contentType` + `remember(uiState.homeSections)`), `HomeSectionRow.kt` (`contentType`), thêm unit test `RemoteImagePlaceholderSizingTest`. Đã chạy `:core:ui:testDebugUnitTest`, `:feature:home:testDebugUnitTest`, `:core:ui:lintDebug`, `:feature:home:lintDebug`, `:app:assembleDebug` PASS và cài đè debug (`APK SHA-256: 9F1376ED...`) đo 5 lượt after + trace after trên Live 4 (Android 11); chi tiết và caveat (`High input latency` 548–586 vs 0–32, nhiệt độ 32,1°C vs 29,0°C) ghi tại [04_baseline_before.md](../optimization-report/04_baseline_before.md#t20--phân-tích-trace-tối-ưu-và-đo-after-28112026). Chưa chạy GitHub CI và chưa merge.
+**Trạng thái:** Đã merge PR #14 (`27e767e`, commit `2d545f4`). Đã phân tích trace before (`tools/output/t20-trace-20261128-183850-446`), sửa `RemoteImage.kt` (bỏ `BoxWithConstraints` sang `Box` + `Modifier.layout`), `HomeScreen.kt` (`contentType` + `remember(uiState.homeSections)`), `HomeSectionRow.kt` (`contentType`), thêm unit test `RemoteImagePlaceholderSizingTest`. Đã chạy `:core:ui:testDebugUnitTest`, `:feature:home:testDebugUnitTest`, `:core:ui:lintDebug`, `:feature:home:lintDebug`, `:app:assembleDebug` PASS và cài đè debug (`APK SHA-256: 9F1376ED...`) đo 5 lượt after + trace after trên Live 4 (Android 11); chi tiết và caveat (`High input latency` 548–586 vs 0–32, nhiệt độ 32,1°C vs 29,0°C) ghi tại [04_baseline_before.md](../optimization-report/04_baseline_before.md#t20--phân-tích-trace-tối-ưu-và-đo-after-28112026). Chưa đo bản release/profileable và chưa smoke visual trên mọi màn hình khác dùng `RemoteImage`.
 - [x] Dùng cùng kịch bản scroll đo frame time/jank và xác định hotspot recomposition/layout qua system trace (`compose:lazy:prefetch:measure` 19–35,6 ms, `BoxWithConstraints` subcomposition, `Compose:deactivate` thiếu `contentType`); bổ sung unit test sizing trước khi bàn giao.
 - [x] Chỉnh điểm nghẽn có bằng chứng và thu dữ liệu after 5 lượt + trace after (`Compose:recompose` trong measure 36→20, `Compose:deactivate` 89,55→38,81 ms, `outOfFrameExecutor` 63,52→27,38 ms, gián đoạn >30 ms 11→2; `gfxinfo` jank trung vị 8,98%→0,37% kèm caveat môi trường). **Đạt:** chờ user review, CI PR và smoke test xác nhận trước khi merge.
 
