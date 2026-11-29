@@ -12,3 +12,9 @@
 ## Khi thực hiện
 
 Ghi contract được xác minh với Backend, fixture an toàn và kết quả kỹ thuật có thể tái hiện; không lưu payload nhạy cảm hoặc biến bài học thành sổ tiến độ.
+
+### Đã kiểm chứng sau T14, T15 & T17 (`work/t14`, `work/t15`, `work/t17`)
+
+- **T14 (`bbd3bfd`):** `ImageCompressor` đã bổ sung kiểm tra magic bytes đầu vào (JPEG/PNG/WebP), vòng lặp downscale 0,75x khi chạm `MIN_QUALITY=40` mà vẫn vượt 2 MiB, và kiểm tra chữ ký JPEG đầu ra (`FF D8 FF`). `UploadImageUseCase` chặn folder sai, payload rỗng, >2 MiB hoặc sai chữ ký JPEG trước khi gọi `presignUpload`/`uploadBytes` (`UploadImageUseCaseValidationTest` PASS).
+- **T15 (`0c1dccd`):** `AvatarImagePreparer` kiểm tra magic bytes JPEG/PNG/WebP trước decode; `UpdateAvatarUseCase` kiểm tra kích thước ≤2 MiB và chữ ký JPEG (`FF D8 FF`) trước presign/PUT/PATCH (`ProfileUseCasesTest`, `AvatarImagePreparerUriPolicyTest` PASS). Lưu ý: kiểm tra phía client không thay thế server quarantine/cleanup (B4).
+- **T17 (`9710a30`):** Sửa `BUG-ANDROID-01` bằng cách tách `PublicGameSessionDto` (cho phép `quiz_snapshot_id` vắng mặt trên `GET /games/{code}`) khỏi `GameSessionDto` của `POST /games`; bổ sung regression `GameDtosTest` và kiểm thử `emitWithAck` payload/timeout trong `GameSocketClientLifecycleTest` PASS. Đo ACK thực tế trên thiết bị thực hiện sau khi merge.
