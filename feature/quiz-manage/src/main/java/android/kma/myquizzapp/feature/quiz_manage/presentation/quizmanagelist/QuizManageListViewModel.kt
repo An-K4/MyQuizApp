@@ -14,12 +14,14 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -28,7 +30,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @HiltViewModel
 class QuizManageListViewModel @Inject constructor(
     private val getMyQuizzesUseCase: GetMyQuizzesUseCase,
@@ -55,16 +57,36 @@ class QuizManageListViewModel @Inject constructor(
      */
     private val _refreshGeneration = MutableStateFlow(0)
 
-    val quizzes: Flow<PagingData<QuizSummary>> = _uiState
-        .map { state ->
-            MyQuizzesParams(
-                visibility = state.visibility,
-                keyword = state.keyword.trim().ifBlank { null },
-                sort = state.sort
-            )
-        }
+    private val filterAndSort = _uiState
+        .map { state -> state.visibility to state.sort }
         .distinctUntilChanged()
-        .combine(_refreshGeneration) { params, generation -> params to generation }
+
+    private val debouncedKeyword: Flow<String?> = _uiState
+        .map { it.keyword.trim().ifBlank { null } }
+        .distinctUntilChanged()
+        .let { upstream ->
+            var initialEmission = true
+            upstream.debounce { keyword ->
+                if (initialEmission || keyword == null) {
+                    initialEmission = false
+                    0L
+                } else {
+                    KEYWORD_DEBOUNCE_MS
+                }
+            }
+        }
+
+    val quizzes: Flow<PagingData<QuizSummary>> = combine(
+        filterAndSort,
+        debouncedKeyword,
+        _refreshGeneration,
+    ) { (visibility, sort), keyword, generation ->
+        MyQuizzesParams(
+            visibility = visibility,
+            keyword = keyword,
+            sort = sort,
+        ) to generation
+    }
         .distinctUntilChanged()
         .flatMapLatest { (params, _) -> getMyQuizzesUseCase(params) }
         .cachedIn(viewModelScope)
@@ -154,5 +176,8 @@ class QuizManageListViewModel @Inject constructor(
         }
     }
 
+    internal companion object {
+        const val KEYWORD_DEBOUNCE_MS = 300L
+    }
 }
 

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -244,5 +245,42 @@ class QuizManageListViewModelTest {
         assertEquals(beforeDelete, generations)
         assertEquals(target, viewModel.uiState.value.deleteTarget)
         assertNotNull(viewModel.uiState.value.deleteError)
+    }
+
+    @Test
+    fun `rapid keyword typing debounces into a single paging generation`() = runTest(dispatcher) {
+        var generations = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.quizzes.collect { generations++ }
+        }
+        runCurrent()
+        val initial = generations
+
+        listOf("T", "To", "Toa", "Toan", "Toan h", "Toan ho", "Toan hoc").forEach { partial ->
+            viewModel.onIntent(QuizManageListIntent.KeywordChanged(partial))
+            advanceTimeBy(80L)
+            runCurrent()
+        }
+        // No intermediate request should fire before debounce window expires.
+        assertEquals(initial, generations)
+
+        advanceTimeBy(QuizManageListViewModel.KEYWORD_DEBOUNCE_MS)
+        runCurrent()
+        assertEquals(initial + 1, generations)
+    }
+
+    @Test
+    fun `clearing keyword emits immediately without waiting for debounce`() = runTest(dispatcher) {
+        viewModel.onIntent(QuizManageListIntent.KeywordChanged("Toan"))
+        var generations = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.quizzes.collect { generations++ }
+        }
+        runCurrent()
+        val beforeClear = generations
+
+        viewModel.onIntent(QuizManageListIntent.KeywordChanged("   "))
+        runCurrent()
+        assertEquals(beforeClear + 1, generations)
     }
 }
