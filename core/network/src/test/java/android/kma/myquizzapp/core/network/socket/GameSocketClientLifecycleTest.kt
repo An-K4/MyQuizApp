@@ -20,6 +20,7 @@ class GameSocketClientLifecycleTest {
         var connectCount = 0
         var disconnectCount = 0
         var isConnected = false
+        var ackResponder: ((String, Ack) -> Unit)? = null
 
         override fun on(event: String, listener: (Array<out Any?>) -> Unit) {
             registeredEvents += event
@@ -43,7 +44,9 @@ class GameSocketClientLifecycleTest {
 
         override fun emit(event: String, payload: JSONObject?) = Unit
 
-        override fun emitWithAck(event: String, args: Array<Any>, ack: Ack) = Unit
+        override fun emitWithAck(event: String, args: Array<Any>, ack: Ack) {
+            ackResponder?.invoke(event, ack)
+        }
     }
 
     private class FakeNetworkObserver(private val online: Boolean = true) : SocketNetworkObserver {
@@ -114,5 +117,35 @@ class GameSocketClientLifecycleTest {
             assertEquals(1, secondSocket.offCount)
             assertEquals(1, secondSocket.disconnectCount)
             assertEquals(SocketAckResult.NotConnected, client.emitWithAck("question:answer"))
+        }
+
+    @Test
+    fun `emitWithAck returns Payload on ack and Timeout when server does not reply`() =
+        runTest {
+            val network = FakeNetworkObserver(online = true)
+            val socket = FakeManagedSocket().apply {
+                ackResponder = { event, ack ->
+                    if (event == "lobby:config-update") {
+                        ack.call("""{"ok":true}""")
+                    }
+                }
+            }
+            val client = GameSocketClient(
+                networkObserver = network,
+                mapper = GameEventMapper(Json { ignoreUnknownKeys = true }),
+                socketFactory = { _, _ -> socket },
+            )
+
+            val job = launch { client.events("token-ack").collect { } }
+            runCurrent()
+
+            val ok = client.emitWithAck("lobby:config-update", timeoutMs = 500L)
+            assertEquals(SocketAckResult.Payload("""{"ok":true}"""), ok)
+
+            val timedOut = client.emitWithAck("question:answer", timeoutMs = 50L)
+            assertEquals(SocketAckResult.Timeout, timedOut)
+
+            job.cancel()
+            runCurrent()
         }
 }

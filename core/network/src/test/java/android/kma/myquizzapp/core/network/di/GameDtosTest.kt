@@ -103,6 +103,23 @@ class GameDtosTest {
         assertTrue(lookup.isOpenForJoin)
     }
 
+    @Test
+    fun `room lookup decodes publicSession without quiz_snapshot_id (BUG-ANDROID-01)`() {
+        val envelope = json.decodeFromString<ApiEnvelope<RoomLookupResponseDto>>(
+            """{"success":true,"data":{"session":{"session":{"id":92,"session_name":"Live room","session_code":"XYZ789","session_host":4,"total_players":1,"total_questions":8,"session_status":"lobby","game_mode":"classic","config":{"lobby":{"allowGuests":true,"allowLateJoin":false,"maxPlayers":50},"flow":{"lives":3}},"current_question_index":-1,"current_phase":"lobby","phase_ends_at":null},"players":[{"id":5,"player_name":"Host","player_score":0,"status":"connected"}],"config":{}}}}"""
+        )
+
+        val lookup = envelope.data!!.toDomain()
+        assertEquals(92L, lookup.gameId)
+        assertEquals("XYZ789", lookup.sessionCode)
+        assertEquals("Live room", lookup.sessionName)
+        assertEquals(GameMode.CLASSIC, lookup.mode)
+        assertEquals(1, lookup.totalPlayers)
+        assertEquals(8, lookup.questionCount)
+        assertEquals(3, lookup.lives)
+        assertTrue(lookup.allowGuests)
+    }
+
     /**
      * Join trả `socketToken` PHẲNG trong `data` (khác host token lồng một cấp), và
      * `player` là full row player_sessions — DTO chỉ lấy 4 field cần dùng, phần còn
