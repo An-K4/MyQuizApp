@@ -4,6 +4,7 @@ import android.kma.myquizzapp.core.common.error.AppError
 import android.kma.myquizzapp.core.common.repository.StorageRepository
 import android.kma.myquizzapp.core.common.result.Result
 import android.kma.myquizzapp.feature.quiz_manage.domain.util.ImageCompressor
+import android.kma.myquizzapp.feature.quiz_manage.domain.util.isValidJpegPayload
 import android.net.Uri
 import javax.inject.Inject
 
@@ -27,11 +28,21 @@ class UploadImageUseCase @Inject constructor(
 ) {
     companion object {
         private const val CONTENT_TYPE = "image/jpeg"
+        private val ALLOWED_FOLDERS = setOf("quizzes", "questions")
     }
 
     suspend operator fun invoke(uri: Uri, folder: String): Result<String> {
+        if (folder !in ALLOWED_FOLDERS) {
+            return Result.Error(AppError.Api("Thư mục tải ảnh không hợp lệ."))
+        }
         val bytes = imageCompressor.compress(uri)
             ?: return Result.Error(AppError.Api("Không đọc được ảnh đã chọn."))
+        if (bytes.size > ImageCompressor.MAX_UPLOAD_BYTES) {
+            return Result.Error(AppError.Api("Ảnh vượt quá giới hạn 2 MB."))
+        }
+        if (!isValidJpegPayload(bytes, ImageCompressor.MAX_UPLOAD_BYTES)) {
+            return Result.Error(AppError.Api("Định dạng ảnh không hợp lệ."))
+        }
 
         val presigned = when (val result = storageRepository.presignUpload(
             contentType = CONTENT_TYPE,
