@@ -26,7 +26,9 @@ class AvatarImagePreparer @Inject constructor(
     suspend fun prepare(uriString: String): Result<ByteArray> = withContext(Dispatchers.IO) {
         var bitmap: Bitmap? = null
         try {
+            if (!isAllowedContentUriString(uriString)) return@withContext unreadable()
             val uri = Uri.parse(uriString)
+            if (!isAllowedContentScheme(uri.scheme)) return@withContext unreadable()
             val resolver = context.contentResolver
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -136,4 +138,16 @@ class AvatarImagePreparer @Inject constructor(
     private companion object {
         const val MAX_EDGE = 1280
     }
+}
+
+/** Only allow Photo Picker / document `content://` URIs; reject `file://` and resource URIs. */
+internal fun isAllowedContentScheme(scheme: String?): Boolean =
+    scheme != null && scheme.equals("content", ignoreCase = true)
+
+internal fun isAllowedContentUriString(uriString: String): Boolean {
+    val trimmed = uriString.trim()
+    val colonIndex = trimmed.indexOf(':')
+    if (colonIndex <= 0) return false
+    return isAllowedContentScheme(trimmed.substring(0, colonIndex)) &&
+        trimmed.startsWith("://", startIndex = colonIndex)
 }
