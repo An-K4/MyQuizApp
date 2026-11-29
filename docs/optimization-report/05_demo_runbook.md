@@ -32,6 +32,7 @@ Copy-Item "app\build\outputs\apk\debug\app-debug.apk" "tools\output\demo-apks\af
 
 # 3. Tạo worktree tạm tại mốc BEFORE (83dfb7a) để build bản chưa tối ưu
 git worktree add "..\MyQuizApp-before" 83dfb7a
+Copy-Item "local.properties" "..\MyQuizApp-before\local.properties" -Force
 Push-Location "..\MyQuizApp-before"
 .\gradlew.bat :app:assembleDebug
 Copy-Item "app\build\outputs\apk\debug\app-debug.apk" "E:\Adr_Projects\MyQuizApp\tools\output\demo-apks\before-debug.apk" -Force
