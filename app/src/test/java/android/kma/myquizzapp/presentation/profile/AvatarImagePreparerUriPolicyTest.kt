@@ -25,4 +25,17 @@ class AvatarImagePreparerUriPolicyTest {
         assertFalse(isAllowedContentUriString("content:relative-without-authority"))
         assertFalse(isAllowedContentUriString(""))
     }
+
+    @Test
+    fun `magic byte check accepts JPEG PNG WebP and rejects spoofed bytes`() {
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        val webp = "RIFF1234WEBP".toByteArray()
+        assertTrue(isSupportedAvatarImageMagicBytes(jpeg))
+        assertTrue(isSupportedAvatarImageMagicBytes(png))
+        assertTrue(isSupportedAvatarImageMagicBytes(webp))
+        assertFalse(isSupportedAvatarImageMagicBytes("<html>fake</html>".toByteArray()))
+        assertTrue(isValidAvatarJpegPayload(jpeg))
+        assertFalse(isValidAvatarJpegPayload(png))
+    }
 }

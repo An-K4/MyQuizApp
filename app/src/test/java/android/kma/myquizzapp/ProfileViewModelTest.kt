@@ -222,7 +222,9 @@ class ProfileViewModelTest {
         val users = ProfileTestUsers()
         val storage = ProfileTestStorage()
         val preparer = mockk<AvatarImagePreparer>()
-        coEvery { preparer.prepare(any()) } returns Result.Success(byteArrayOf(1, 2))
+        coEvery { preparer.prepare(any()) } returns Result.Success(
+            byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
+        )
         val loadStats = mockk<LoadProfileStatsUseCase>()
         coEvery { loadStats.invoke() } returns Result.Success(ProfileStats(42, 12))
         val logout = mockk<LogoutUseCase>()

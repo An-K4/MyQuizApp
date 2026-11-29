@@ -97,13 +97,38 @@ class ProfileUseCasesTest {
         val users = ProfileTestUsers(events)
         val session = ProfileTestSession()
         val result = UpdateAvatarUseCase(storage, users, session)(
-            byteArrayOf(1, 2),
+            VALID_AVATAR_JPEG,
             checkNotNull(session.captureUserSession())
         )
-        assertEquals(listOf("presign:avatars:image/jpeg:2", "put", "avatar"), events)
+        assertEquals(listOf("presign:avatars:image/jpeg:4", "put", "avatar"), events)
         assertEquals(AvatarUpdateResult.Saved, result)
         assertEquals(PROFILE_AVATAR_URL, session.state.value.userOrNull?.avatar)
         assertEquals(0, users.getCalls)
+    }
+
+    @Test
+    fun `rejects empty spoofed or oversized avatar payloads before presign`() = runTest {
+        val events = mutableListOf<String>()
+        val storage = ProfileTestStorage(events)
+        val users = ProfileTestUsers(events)
+        val session = ProfileTestSession()
+        val useCase = UpdateAvatarUseCase(storage, users, session)
+        val token = checkNotNull(session.captureUserSession())
+        val oversized = ByteArray(UpdateAvatarUseCase.MAX_BYTES + 1).apply {
+            this[0] = 0xFF.toByte(); this[1] = 0xD8.toByte(); this[2] = 0xFF.toByte()
+        }
+        val spoofed = "<svg onload=alert(1)>".toByteArray()
+
+        val emptyRes = useCase(ByteArray(0), token) as AvatarUpdateResult.Failed
+        val spoofRes = useCase(spoofed, token) as AvatarUpdateResult.Failed
+        val bigRes = useCase(oversized, token) as AvatarUpdateResult.Failed
+
+        assertEquals(AppError.Api("CLIENT_IMAGE_UNREADABLE"), emptyRes.error)
+        assertEquals(AppError.Api("CLIENT_IMAGE_UNREADABLE"), spoofRes.error)
+        assertEquals(AppError.Api("FILE_TOO_LARGE"), bigRes.error)
+        assertTrue(events.isEmpty())
+        assertEquals(0, storage.putCalls)
+        assertEquals(0, users.avatarCalls)
     }
 
     @Test
@@ -114,7 +139,7 @@ class ProfileUseCasesTest {
         val useCase = UpdateAvatarUseCase(storage, users, session)
         val token = checkNotNull(session.captureUserSession())
         storage.presignResult = Result.Error(AppError.Network)
-        assertTrue(useCase(byteArrayOf(1), token) is AvatarUpdateResult.Failed)
+        assertTrue(useCase(VALID_AVATAR_JPEG, token) is AvatarUpdateResult.Failed)
         assertEquals(0, storage.putCalls)
         storage.presignResult = Result.Success(
             PresignResult(
@@ -124,7 +149,7 @@ class ProfileUseCasesTest {
             )
         )
         storage.putResult = Result.Error(AppError.Server(403))
-        assertTrue(useCase(byteArrayOf(1), token) is AvatarUpdateResult.Failed)
+        assertTrue(useCase(VALID_AVATAR_JPEG, token) is AvatarUpdateResult.Failed)
         assertEquals(0, users.avatarCalls)
         assertEquals(profileUser().avatar, session.state.value.userOrNull?.avatar)
     }
@@ -137,7 +162,7 @@ class ProfileUseCasesTest {
         users.avatarResult = Result.Error(AppError.Network)
         users.currentResult = Result.Error(AppError.Network)
         val pending = useCase(
-            byteArrayOf(1),
+            VALID_AVATAR_JPEG,
             checkNotNull(session.captureUserSession())
         ) as AvatarUpdateResult.NeedsVerification
         assertEquals(1, users.avatarCalls)
@@ -155,11 +180,13 @@ class ProfileUseCasesTest {
         session.onSignedOut(); session.onAuthenticated(profileUser())
         assertEquals(
             AvatarUpdateResult.SessionChanged,
-            UpdateAvatarUseCase(ProfileTestStorage(), users, session)(byteArrayOf(1), old)
+            UpdateAvatarUseCase(ProfileTestStorage(), users, session)(VALID_AVATAR_JPEG, old)
         )
         assertEquals(0, users.avatarCalls)
     }
 }
+
+private val VALID_AVATAR_JPEG = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
 
 internal const val PROFILE_AVATAR_URL = "https://images.test/new-avatar"
 internal fun profileUser() = User(

@@ -30,6 +30,11 @@ class AvatarImagePreparer @Inject constructor(
             val uri = Uri.parse(uriString)
             if (!isAllowedContentScheme(uri.scheme)) return@withContext unreadable()
             val resolver = context.contentResolver
+            val header = ByteArray(12)
+            val headerRead = resolver.openInputStream(uri)?.use { it.read(header) } ?: -1
+            if (headerRead <= 0 || !isSupportedAvatarImageMagicBytes(header.copyOf(headerRead))) {
+                return@withContext unreadable()
+            }
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext unreadable()
@@ -78,7 +83,7 @@ class AvatarImagePreparer @Inject constructor(
                         ) return@withContext unreadable()
                         output.toByteArray()
                     }
-                    if (bytes.isNotEmpty() && bytes.size <= UpdateAvatarUseCase.MAX_BYTES) {
+                    if (isValidAvatarJpegPayload(bytes, UpdateAvatarUseCase.MAX_BYTES)) {
                         return@withContext Result.Success(bytes)
                     }
                 }
@@ -151,3 +156,39 @@ internal fun isAllowedContentUriString(uriString: String): Boolean {
     return isAllowedContentScheme(trimmed.substring(0, colonIndex)) &&
         trimmed.startsWith("://", startIndex = colonIndex)
 }
+
+/** Verifies magic bytes for JPEG, PNG, or WebP before decoding untrusted avatar streams. */
+internal fun isSupportedAvatarImageMagicBytes(bytes: ByteArray): Boolean {
+    if (bytes.size >= 3 &&
+        bytes[0] == 0xFF.toByte() &&
+        bytes[1] == 0xD8.toByte() &&
+        bytes[2] == 0xFF.toByte()
+    ) return true
+    if (bytes.size >= 8 &&
+        bytes[0] == 0x89.toByte() &&
+        bytes[1] == 0x50.toByte() &&
+        bytes[2] == 0x4E.toByte() &&
+        bytes[3] == 0x47.toByte() &&
+        bytes[4] == 0x0D.toByte() &&
+        bytes[5] == 0x0A.toByte() &&
+        bytes[6] == 0x1A.toByte() &&
+        bytes[7] == 0x0A.toByte()
+    ) return true
+    if (bytes.size >= 12 &&
+        bytes[0] == 0x52.toByte() &&
+        bytes[1] == 0x49.toByte() &&
+        bytes[2] == 0x46.toByte() &&
+        bytes[3] == 0x46.toByte() &&
+        bytes[8] == 0x57.toByte() &&
+        bytes[9] == 0x45.toByte() &&
+        bytes[10] == 0x42.toByte() &&
+        bytes[11] == 0x50.toByte()
+    ) return true
+    return false
+}
+
+internal fun isValidAvatarJpegPayload(bytes: ByteArray, maxBytes: Int = UpdateAvatarUseCase.MAX_BYTES): Boolean =
+    bytes.size in 3..maxBytes &&
+        bytes[0] == 0xFF.toByte() &&
+        bytes[1] == 0xD8.toByte() &&
+        bytes[2] == 0xFF.toByte()

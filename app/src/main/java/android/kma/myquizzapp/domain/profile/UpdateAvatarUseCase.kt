@@ -26,10 +26,11 @@ class UpdateAvatarUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(bytes: ByteArray, token: SessionUserToken): AvatarUpdateResult {
         if (!isCurrent(token)) return AvatarUpdateResult.SessionChanged
-        if (bytes.isEmpty() || bytes.size > MAX_BYTES) return AvatarUpdateResult.Failed(
-            AppError.Api(
-                "FILE_TOO_LARGE"
-            )
+        if (bytes.size > MAX_BYTES) return AvatarUpdateResult.Failed(
+            AppError.Api("FILE_TOO_LARGE")
+        )
+        if (!hasJpegSignature(bytes)) return AvatarUpdateResult.Failed(
+            AppError.Api("CLIENT_IMAGE_UNREADABLE")
         )
         val presign = when (val result =
             storage.presignUpload("image/jpeg", "avatars", bytes.size.toLong())) {
@@ -97,5 +98,11 @@ class UpdateAvatarUseCase @Inject constructor(
 
     companion object {
         const val MAX_BYTES = 2 * 1024 * 1024
+
+        internal fun hasJpegSignature(bytes: ByteArray): Boolean =
+            bytes.size >= 3 &&
+                bytes[0] == 0xFF.toByte() &&
+                bytes[1] == 0xD8.toByte() &&
+                bytes[2] == 0xFF.toByte()
     }
 }
