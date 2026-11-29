@@ -3,6 +3,7 @@
 import android.content.Intent
 import android.kma.myquizzapp.core.ui.theme.MyQuizAppTheme
 import android.kma.myquizzapp.navigation.AppNavGraph
+import android.kma.myquizzapp.navigation.PasswordResetDeepLinkParser
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -26,31 +27,25 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MyQuizAppTheme {
-                AppNavGraph(initialDeepLinkToken = deepLinkToken)
+                AppNavGraph(
+                    initialDeepLinkToken = deepLinkToken,
+                    onDeepLinkConsumed = { deepLinkToken = null },
+                )
             }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         // Handle deep link when app is already running
         handleDeepLink(intent)
     }
 
     private fun handleDeepLink(intent: Intent?) {
-        val uri = intent?.data ?: return
-
-        // Check if this is a password reset deep link
-        if (uri.scheme == "https" &&
-            uri.host == "myquizz.dpdns.org" &&
-            uri.pathSegments.firstOrNull() == "reset-password"
-        ) {
-
-            // Extract token from query parameter
-            val token = uri.getQueryParameter("token")
-            if (token != null) {
-                deepLinkToken = token
-            }
-        }
+        val token = PasswordResetDeepLinkParser.extractToken(intent) ?: return
+        deepLinkToken = token
+        // Clear URI data after consumption so activity recreation does not replay the token.
+        intent?.data = null
     }
 }
