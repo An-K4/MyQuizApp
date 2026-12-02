@@ -29,7 +29,9 @@ fun NavGraphBuilder.mainGraph(
     navController: NavHostController,
     onCurrentUserChanged: () -> Unit,
     sessionRecovery: StateFlow<SessionRecoveryState>,
-    onRetrySession: () -> Unit
+    onRetrySession: () -> Unit,
+    pendingJoinCode: String? = null,
+    onPendingJoinCodeConsumed: () -> Unit = {}
 ) {
     // ----- PUBLIC ROUTES (accessible to everyone) -----
     composable<Route.Home> { entry ->
@@ -74,7 +76,9 @@ fun NavGraphBuilder.mainGraph(
                         navController.navigate(Route.AuthGraph) {
                             popUpTo<Route.MainGraph> { inclusive = false }
                         }
-                    }
+                    },
+                    pendingJoinCode = pendingJoinCode,
+                    onPendingJoinCodeConsumed = onPendingJoinCodeConsumed
                 )
             }
             // Avatar ở top bar đã bỏ — lối vào Hồ sơ giờ là tab cuối bottom nav,

@@ -38,17 +38,9 @@ import androidx.navigation.compose.rememberNavController
 @Composable
 fun AppNavGraph(
     navController: NavHostController = rememberNavController(),
-    initialDeepLinkToken: String? = null,
+    initialDeepLink: AppDeepLink? = null,
     onDeepLinkConsumed: () -> Unit = {},
 ) {
-    // Handle deep link navigation to password reset
-    LaunchedEffect(initialDeepLinkToken) {
-        initialDeepLinkToken?.let { token ->
-            navController.navigate(Route.ResetPassword(token = token))
-            onDeepLinkConsumed()
-        }
-    }
-
     // Bottom nav: chỉ hiện khi đang đứng ở 1 trong 4 tab cấp cao nhất (N19.6 bỏ
     // tab "Tham gia" — xem [TopLevelTab])
     // (xem TopLevelTab). Màn con (Search, QuizDetail, editor) và toàn bộ màn game
@@ -74,6 +66,7 @@ fun AppNavGraph(
     // ===== CHỐT GÁC ĐĂNG NHẬP (N19.6) =====
     // Lời nhắn đang hiện; null = không có hộp thoại nào.
     var authPromptMessage by remember { mutableStateOf<String?>(null) }
+    var pendingJoinCode by remember { mutableStateOf<String?>(null) }
 
     val navigateToAuth = {
         navController.navigate(Route.AuthGraph) {
@@ -97,6 +90,54 @@ fun AppNavGraph(
         } else {
             action()
         }
+    }
+
+    // Handle validated App Link navigation once per incoming intent.
+    LaunchedEffect(initialDeepLink) {
+        val deepLink = initialDeepLink ?: return@LaunchedEffect
+        // Never hijack or kick a player out of an active live match/lobby via deep link.
+        if (socketScreenOwnsConnectionUi && deepLink !is AppDeepLink.ResetPassword) {
+            onDeepLinkConsumed()
+            return@LaunchedEffect
+        }
+        when (deepLink) {
+            is AppDeepLink.ResetPassword -> {
+                navController.navigate(Route.ResetPassword(token = deepLink.token))
+            }
+
+            is AppDeepLink.JoinRoom -> {
+                pendingJoinCode = deepLink.code
+                if (currentDestination?.hasRoute(Route.Home::class) != true) {
+                    navController.navigate(Route.MainGraph) {
+                        popUpTo<Route.Splash> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            }
+
+            is AppDeepLink.QuizDetail -> {
+                navController.navigate(Route.QuizDetail(deepLink.quizId))
+            }
+
+            is AppDeepLink.QuizPreview -> {
+                navController.navigate(Route.QuizPreview(deepLink.quizId))
+            }
+
+            is AppDeepLink.Discover -> {
+                navController.navigate(Route.Discover(topic = deepLink.topic))
+            }
+
+            is AppDeepLink.GameHistoryDetail -> {
+                navController.navigate(Route.GameHistoryDetail(deepLink.sessionId))
+            }
+
+            AppDeepLink.Library -> {
+                requireAuth("Đăng nhập để xem và quản lý thư viện quiz của bạn.") {
+                    navController.navigateToTab(Route.MyQuizzes)
+                }
+            }
+        }
+        onDeepLinkConsumed()
     }
 
     // Nạp lần đầu, và nạp lại mỗi khi vừa RỜI luồng auth (đăng nhập/đăng ký xong).
@@ -173,7 +214,9 @@ fun AppNavGraph(
                     navController,
                     onCurrentUserChanged = currentUserViewModel::refresh,
                     sessionRecovery = currentUserViewModel.sessionRecovery,
-                    onRetrySession = currentUserViewModel::retrySession
+                    onRetrySession = currentUserViewModel::retrySession,
+                    pendingJoinCode = pendingJoinCode,
+                    onPendingJoinCodeConsumed = { pendingJoinCode = null }
                 )
                 quizManageGraph(navController, requireAuth = requireAuth)
                 quizPreviewGraph(navController)
