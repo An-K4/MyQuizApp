@@ -3,6 +3,7 @@
 import android.content.Context
 import android.kma.myquizzapp.core.database.MyQuizzDatabase
 import android.kma.myquizzapp.core.database.MIGRATION_1_2
+import android.kma.myquizzapp.core.database.MIGRATION_2_3
 import android.kma.myquizzapp.core.database.dao.CookieDao
 import android.kma.myquizzapp.core.database.dao.GameHistoryDao
 import android.kma.myquizzapp.core.database.dao.QuizCacheDao
@@ -22,7 +23,7 @@ object DatabaseModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): MyQuizzDatabase =
         Room.databaseBuilder(context, MyQuizzDatabase::class.java, "myquizz.db")
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
     @Provides

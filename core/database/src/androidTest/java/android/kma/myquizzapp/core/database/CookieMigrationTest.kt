@@ -1,6 +1,7 @@
 package android.kma.myquizzapp.core.database
 
 import android.content.Context
+import android.kma.myquizzapp.core.database.cookie.AndroidKeystoreCookieCipher
 import android.kma.myquizzapp.core.database.cookie.RoomCookieStore
 import android.kma.myquizzapp.core.common.cookie.StoredCookie
 import androidx.room.Room
@@ -9,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,7 +27,7 @@ class CookieMigrationTest {
     @Test fun storePreservesPathsAndDeletesOnlyMatchingScope() = runBlocking {
         val database = Room.inMemoryDatabaseBuilder(context, MyQuizzDatabase::class.java).build()
         db = database
-        val store = RoomCookieStore(database.cookieDao())
+        val store = RoomCookieStore(database.cookieDao(), AndroidKeystoreCookieCipher())
         val expiry = 4102444800000L
         store.saveAll("api.example.test", listOf(
             StoredCookie("sid", "root", "example.test", "/", expiry, false, true, false),
@@ -53,14 +55,21 @@ class CookieMigrationTest {
         old.close()
 
         val migrated = Room.databaseBuilder(context, MyQuizzDatabase::class.java, name)
-            .addMigrations(MIGRATION_1_2).build()
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
         db = migrated
-        val store = RoomCookieStore(migrated.cookieDao())
+        val store = RoomCookieStore(migrated.cookieDao(), AndroidKeystoreCookieCipher())
         val legacy = store.loadForHost("api.example.test").single()
         assertEquals("synthetic", legacy.value)
         assertEquals("api.example.test", legacy.domain)
         assertTrue(legacy.hostOnly)
         assertEquals(0, store.loadForHost("example.test").size)
+        val rawCursor = migrated.openHelper.readableDatabase.query("SELECT value, encrypted FROM cookie_store")
+        rawCursor.use {
+            assertTrue(it.moveToFirst())
+            assertNotEquals("synthetic", it.getString(0))
+            assertTrue(it.getString(0).startsWith("enc:v1:"))
+            assertEquals(1, it.getInt(1))
+        }
         val cursor = migrated.openHelper.readableDatabase.query("SELECT count(*) FROM cached_quizzes")
         cursor.use { it.moveToFirst(); assertEquals(1, it.getInt(0)) }
 
