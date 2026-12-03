@@ -31,3 +31,13 @@
 ## Khi thực hiện
 
 Bổ sung quyết định, sơ đồ dữ liệu, kết quả kiểm chứng và bẫy mới sau khi nghiệm thu; không lưu bí mật hoặc lặp lại tiến độ task trong file này.
+
+### Đã kiểm chứng sau T07 & T08 (`07dc8da`)
+
+- **T07 — Mã hóa cột `cookie_store.value` bằng Android Keystore (`AES-256-GCM`):**
+  - Chỉ mã hóa đúng cột `value` (giữ `domain`, `path`, `name`, `expiresAt` ở dạng thường để SQLite lọc `WHERE expiresAt > :now AND domain = ...` nhanh) thay vì dùng SQLCipher (+10–15 MB APK và làm chậm bảng cache công khai).
+  - Định dạng lưu: `enc:v1:<Base64(IV 12 byte || Bản mã || Tag GCM 16 byte)>`; gắn **AAD = `domain|path|name`** nên sửa `domain` hoặc tráo `value` sang dòng khác trong SQLite sẽ làm sai thẻ GCM và bị xóa fail-closed.
+  - `MIGRATION_2_3` thêm cột `encrypted` (`DEFAULT 0`); các dòng plaintext v2 tự mã hóa lại ngay lần đọc đầu (giữ nguyên phiên đăng nhập khi nâng cấp), kết hợp bộ nhớ đệm giải mã trong RAM (`ConcurrentHashMap` xóa sạch khi `clear()`) tránh lặp Keystore IPC trên mỗi request.
+  - Chi phí kích thước APK thực tế: chỉ **~1 KB** (so với +10–15 MB của SQLCipher). Kiểm thử `RoomCookieStoreEncryptionTest` (4/4 PASS) và `CookieMigrationTest`.
+- **T08 — Chính sách Backup & Data Extraction:**
+  - Đặt `android:allowBackup="false"` trong `AndroidManifest.xml`, đồng thời loại trừ tường minh `myquizz.db` (`-wal`/`-shm`), `datastore/`, `sharedpref` trong cả `backup_rules.xml` (API ≤ 30) và `data_extraction_rules.xml` (`<cloud-backup>` + `<device-transfer>`, API 31+) vì khóa Android Keystore gắn chặt với thiết bị. Kiểm thử `BackupPolicyConfigTest` PASS.

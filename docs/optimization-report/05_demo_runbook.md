@@ -34,7 +34,9 @@
 
 Trên máy cục bộ đã đóng gói sẵn 2 bản APK trong `tools/output/demo-apks/` (thư mục bị Git bỏ qua, không đi kèm kho mã nguồn):
 - **Bản chưa tối ưu (`83dfb7a` — trước T20, T18, T21, T26, T10, T13–T15, T07–T08):** `tools/output/demo-apks/before-debug.apk` (26,157,116 B, SHA-256 `C050613190BE4E0BFD1CB3EB50A330244A26599A1FD35830A2B1900F872B58C6`).
-- **Bản đã tối ưu (`main` `07dc8da`):** `tools/output/demo-apks/after-debug.apk` (27,859,810 B, SHA-256 `AAF1307A54510ABF6BB960C605D68CB93D63B78104C5F47C69424BC61A4CA1E7`).
+- **Bản đã tối ưu (`main` `f37fb4f`):**
+  - `tools/output/demo-apks/after-debug.apk` (26,57 MB / 27,859,810 B, SHA-256 `EE5E5F393C688496AF539E06D6100D9D2D4205DEC5D46DF31E78C4B191FC73DA`) — dùng để so sánh công bằng `debug` với `before-debug.apk` cho 7 tiêu chí runtime.
+  - `tools/output/demo-apks/after-release-r8.apk` (4,25 MB / 4,458,835 B, SHA-256 `0763C49BBBB9DE424D971C90FF1E592EAD8A47049A2F186D117009680F08A398`) — dùng riêng cho tiêu chí chốt **T22 (Build → Analyze APK)** đối chiếu với `after-debug.apk` trên cùng mã nguồn.
 
 **Lệnh chuyển đổi nhanh giữa 2 bản khi cần đối chiếu trực tiếp (chỉ chạy trước khi đổi bản, giữ nguyên tài khoản đăng nhập):**
 ```powershell
@@ -55,6 +57,7 @@ adb install -r    "tools\output\demo-apks\after-debug.apk"    # Chuyển sang b�
 | **Bảo mật 2** | **Chặn tệp giả (`.js` đổi `.jpg`) & ảnh rác vượt 2 MiB (T14 & T15)** | Không kiểm tra mã nhận diện tệp đầu vào/đầu ra trước khi gửi lên máy chủ; `ImageCompressor` có thể trả >2 MiB ở mức nén thấp nhất. | Chọn `demo_payload.jpg` hoặc `demo_oversize_fake_3mb.jpg` → chặn ngay tại máy khách (**0 yêu cầu mạng**); chọn ảnh chụp thật 10 MB `demo_oversize_real_3mb.jpg` → tự nén gọn ≤ 2 MiB và tải lên mượt. | **Google Files** + **Network Inspector**. |
 | **Bảo mật 3** | **Ép HTTPS/WSS & tách chứng chỉ phát triển/phát hành (T10)** | Chưa có `network_security_config.xml`, chưa cấm HTTP, chưa có `HttpsOnlyInterceptor`. | Phòng thủ 2 lớp: `network_security_config.xml` (`main/` chỉ tin chứng chỉ hệ thống + cấm HTTP; `debug/` mới mở chứng chỉ tự cài) + `HttpsOnlyInterceptor` chặn HTTP (`requestCount == 0`). | **Sơ đồ tấn công MITM/HTTP** + 2 tệp XML + **bấm nút Play xanh ▶** `TransportSecurityPolicyTest` trên Android Studio. |
 | **Bảo mật 4** | **Chặn dữ liệu đầu vào rác sớm tại máy khách (T03)** | *(Đã gộp trước `83dfb7a`, trình diễn trực tiếp trên bản đã tối ưu.)* | Nhập `' OR '1'='1` hoặc chuỗi >200 ký tự ở biểu mẫu → giao diện báo lỗi ngay, **Network Inspector = 0 yêu cầu mạng** (giảm spam băng thông; máy chủ vẫn là chốt cuối). | Nhập trực tiếp trên giao diện + **Network Inspector**. |
+| **Chốt (Cả 2)** | **Thu gọn & làm rối mã nguồn Release bằng R8 (T22)** | `after-debug.apk` (**26,57 MB**, chưa R8, lộ rõ tên lớp/hàm và lệnh log debug trong `classes.dex`). | `after-release-r8.apk` (**4,25 MB, giảm 84,0%**): bật `isMinifyEnabled` + `isShrinkResources`, làm rối `classes.dex`, ẩn `SourceFile`, cắt sạch `Timber.d/v/i` & `Log.d/v/i`. | **Build → Analyze APK** trong Android Studio (0 dòng lệnh). |
 
 ---
 
@@ -68,6 +71,7 @@ adb install -r    "tools\output\demo-apks\after-debug.apk"    # Chuyển sang b�
 | **1 phút** | **4. Mã hóa Cookie Keystore & Chặn sao lưu (T07 + T08)** | Mở **App Inspection → Database Inspector** → chọn `myquizz.db` → mở bảng **`cookie_store`**. | Thấy ngay cột `value` là chuỗi mã hóa **`enc:v1:...`** và `encrypted = 1` (thay vì cookie thô ở bản chưa tối ưu). Nhấn mạnh cân bằng: **+1 KB APK** & 0 lần giải mã lặp nhờ bộ nhớ đệm RAM (thay vì +10–15 MB của SQLCipher), kèm chặn sao lưu `myquizz.db`/`datastore/` (T08). |
 | **1,5 phút** | **5. Chặn tệp giả & tự nén ảnh thật (T14 & T15)** | Mở **Network Inspector** → vào Đổi ảnh đại diện → lần lượt chọn `demo_payload.jpg` (`.js` đổi đuôi), `demo_oversize_fake_3mb.jpg` và `demo_oversize_real_3mb.jpg`. | Tệp giả/hỏng bị chặn ngay tại 12 byte đầu với **0 yêu cầu mạng** (tránh rác S3 & OOM), còn ảnh chụp thật 10 MB vẫn tự nén ≤ 2 MiB tải lên mượt — cân bằng tối ưu giữa bảo mật và trải nghiệm. |
 | **1 phút** | **6. Kênh truyền HTTPS/WSS (T10) & Dữ liệu đầu vào (T03)** | Chiếu **sơ đồ tấn công MITM/HTTP vs phòng thủ 2 lớp** bên dưới + mở song song 2 tệp `network_security_config.xml` + **bấm nút Play xanh ▶** chạy `TransportSecurityPolicyTest` (3 giây). Gõ nhanh `' OR '1'='1` ở biểu mẫu (T03) chỉ **Network Inspector = 0 yêu cầu mạng**. | Giải thích vì sao chọn phòng thủ 2 lớp (System CA + `HttpsOnlyInterceptor`) thay vì ép ghim chứng chỉ cứng khi chưa có khóa dự phòng (tránh rủi ro chết app khi gia hạn chứng chỉ). |
+| **1 phút** | **7. Cú chốt R8 / ProGuard Release (T22)** | Mở **Build → Analyze APK** trong Android Studio → mở `after-debug.apk` (**26,57 MB**) và `after-release-r8.apk` (**4,25 MB**), bấm vào `classes.dex`. | Vừa tối ưu hiệu năng/kích thước (**-84,0% dung lượng APK**) vừa tăng bảo mật (**làm rối tên lớp/hàm chống dịch ngược + cắt sạch log debug**), so trên cùng 1 commit để đảm bảo công bằng khoa học. |
 
 ---
 
