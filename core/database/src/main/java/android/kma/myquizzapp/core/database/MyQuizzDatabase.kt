@@ -22,9 +22,17 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+// v3 marks whether `cookie_store.value` is AES-256-GCM encrypted via Android Keystore.
+// Existing v2 plaintext rows start with encrypted = 0 and are re-encrypted in place on first read.
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `cookie_store` ADD COLUMN `encrypted` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 @Database(
     entities = [CookieEntity::class, CachedQuizEntity::class, GameHistoryEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MyQuizzDatabase : RoomDatabase() {

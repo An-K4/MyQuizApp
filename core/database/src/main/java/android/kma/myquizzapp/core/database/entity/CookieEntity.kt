@@ -12,5 +12,6 @@ data class CookieEntity(
     val secure: Boolean,
     val httpOnly: Boolean,
     val hostOnly: Boolean,
-    val legacy: Boolean
+    val legacy: Boolean,
+    val encrypted: Boolean = false
 )
