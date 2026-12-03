@@ -1,21 +1,40 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# T22 Release R8 / ProGuard Hardening & Shrinking Rules — MyQuizApp
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Hide internal source filenames in stack traces while keeping mapping.txt usable.
+-keepattributes LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Strip verbose/debug/info logging calls and their constant strings from Release DEX.
+-assumenosideeffects class timber.log.Timber {
+    public static void v(...);
+    public static void d(...);
+    public static void i(...);
+}
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Kotlinx Serialization (API DTOs & type-safe Navigation Compose Routes).
+-keepattributes *Annotation*, InnerClasses, EnclosingMethod, Signature
+-keep,includedescriptorclasses class android.kma.myquizzapp.**$$serializer { *; }
+-keepclassmembers class android.kma.myquizzapp.** {
+    *** Companion;
+}
+-keepclasseswithmembers class android.kma.myquizzapp.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep @kotlinx.serialization.Serializable class android.kma.myquizzapp.** { *; }
+
+# Retrofit API interfaces & generic return types.
+-keep,allowobfuscation,allowshrinking interface retrofit2.Call
+-keep,allowobfuscation,allowshrinking class retrofit2.Response
+-keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
+
+# Socket.IO / Engine.IO reflection & event emitters.
+-dontwarn io.socket.**
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-keep class io.socket.** { *; }
+-keep class org.json.** { *; }
