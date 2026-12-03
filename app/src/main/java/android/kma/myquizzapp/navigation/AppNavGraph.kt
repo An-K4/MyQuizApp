@@ -215,7 +215,7 @@ fun AppNavGraph(
                     onCurrentUserChanged = currentUserViewModel::refresh,
                     sessionRecovery = currentUserViewModel.sessionRecovery,
                     onRetrySession = currentUserViewModel::retrySession,
-                    pendingJoinCode = pendingJoinCode,
+                    pendingJoinCode = { pendingJoinCode },
                     onPendingJoinCodeConsumed = { pendingJoinCode = null }
                 )
                 quizManageGraph(navController, requireAuth = requireAuth)

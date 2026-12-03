@@ -30,7 +30,7 @@ fun NavGraphBuilder.mainGraph(
     onCurrentUserChanged: () -> Unit,
     sessionRecovery: StateFlow<SessionRecoveryState>,
     onRetrySession: () -> Unit,
-    pendingJoinCode: String? = null,
+    pendingJoinCode: () -> String? = { null },
     onPendingJoinCodeConsumed: () -> Unit = {}
 ) {
     // ----- PUBLIC ROUTES (accessible to everyone) -----
@@ -77,7 +77,7 @@ fun NavGraphBuilder.mainGraph(
                             popUpTo<Route.MainGraph> { inclusive = false }
                         }
                     },
-                    pendingJoinCode = pendingJoinCode,
+                    pendingJoinCode = pendingJoinCode(),
                     onPendingJoinCodeConsumed = onPendingJoinCodeConsumed
                 )
             }
