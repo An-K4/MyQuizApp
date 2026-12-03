@@ -69,10 +69,20 @@ fun JoinRoomCard(
         onPendingJoinCodeConsumed()
     }
 
-    LaunchedEffect(uiState.isSubmitting, awaitingDeepLinkJoin) {
+    LaunchedEffect(
+        uiState.isSubmitting,
+        uiState.codeError,
+        uiState.errorMessage,
+        uiState.guestBlocked,
+        awaitingDeepLinkJoin
+    ) {
         if (awaitingDeepLinkJoin && !uiState.isSubmitting) {
-            awaitingDeepLinkJoin = false
-            onDeepLinkJoinSettled()
+            val stayedOnHomeWithError =
+                uiState.codeError != null || uiState.errorMessage != null || uiState.guestBlocked
+            if (stayedOnHomeWithError) {
+                awaitingDeepLinkJoin = false
+                onDeepLinkJoinSettled()
+            }
         }
     }
 

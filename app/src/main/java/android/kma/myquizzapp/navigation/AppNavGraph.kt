@@ -258,7 +258,7 @@ fun AppNavGraph(
             },
         )
     }
-    if (isJoiningFromDeepLink) {
+    if (isJoiningFromDeepLink || (initialDeepLink is AppDeepLink.JoinRoom && !socketScreenOwnsConnectionUi)) {
         DeepLinkJoinLoadingOverlay()
     }
 }
