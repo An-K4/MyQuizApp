@@ -22,13 +22,43 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // Never commit release signing secrets to Git: use env/local keystore when
+            // provided, or opt-in local demo signing via `-Pmyquizz.demoReleaseSigning=true`
+            // for physical-device release smoke tests.
+            val storeFilePath = System.getenv("MYQUIZZ_STORE_FILE")
+            val storePassword = System.getenv("MYQUIZZ_STORE_PASSWORD")
+            val keyAlias = System.getenv("MYQUIZZ_KEY_ALIAS")
+            val keyPassword = System.getenv("MYQUIZZ_KEY_PASSWORD")
+            if (!storeFilePath.isNullOrBlank() &&
+                !storePassword.isNullOrBlank() &&
+                !keyAlias.isNullOrBlank() &&
+                !keyPassword.isNullOrBlank()
+            ) {
+                signingConfig = signingConfigs.create("release") {
+                    storeFile = file(storeFilePath)
+                    this.storePassword = storePassword
+                    this.keyAlias = keyAlias
+                    this.keyPassword = keyPassword
+                }
+            } else if (project.findProperty("demoReleaseSigning")?.toString()?.toBoolean() == true) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
             // BASE_URL / SOCKET_URL: chỉ khai báo ở core:network (single source of truth).
             // Module app không có dependency Retrofit/OkHttp và không gọi thẳng server,
             // nên không cần khai trùng BuildConfig field ở đây.
+        }
+    }
+    packaging {
+        resources {
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "DebugProbesKt.bin"
+            )
         }
     }
     compileOptions {
