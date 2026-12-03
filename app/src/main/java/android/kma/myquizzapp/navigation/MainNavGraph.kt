@@ -30,8 +30,9 @@ fun NavGraphBuilder.mainGraph(
     onCurrentUserChanged: () -> Unit,
     sessionRecovery: StateFlow<SessionRecoveryState>,
     onRetrySession: () -> Unit,
-    pendingJoinCode: String? = null,
-    onPendingJoinCodeConsumed: () -> Unit = {}
+    pendingJoinCode: () -> String? = { null },
+    onPendingJoinCodeConsumed: () -> Unit = {},
+    onDeepLinkJoinSettled: () -> Unit = {}
 ) {
     // ----- PUBLIC ROUTES (accessible to everyone) -----
     composable<Route.Home> { entry ->
@@ -77,8 +78,9 @@ fun NavGraphBuilder.mainGraph(
                             popUpTo<Route.MainGraph> { inclusive = false }
                         }
                     },
-                    pendingJoinCode = pendingJoinCode,
-                    onPendingJoinCodeConsumed = onPendingJoinCodeConsumed
+                    pendingJoinCode = pendingJoinCode(),
+                    onPendingJoinCodeConsumed = onPendingJoinCodeConsumed,
+                    onDeepLinkJoinSettled = onDeepLinkJoinSettled
                 )
             }
             // Avatar ở top bar đã bỏ — lối vào Hồ sơ giờ là tab cuối bottom nav,

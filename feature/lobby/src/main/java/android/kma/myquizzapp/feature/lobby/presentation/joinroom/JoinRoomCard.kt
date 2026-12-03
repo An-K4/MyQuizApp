@@ -55,15 +55,35 @@ fun JoinRoomCard(
     onExitMessageShown: () -> Unit = {},
     pendingJoinCode: String? = null,
     onPendingJoinCodeConsumed: () -> Unit = {},
+    onDeepLinkJoinSettled: () -> Unit = {},
     viewModel: JoinRoomViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var awaitingDeepLinkJoin by remember { mutableStateOf(false) }
 
     LaunchedEffect(pendingJoinCode) {
         val code = pendingJoinCode ?: return@LaunchedEffect
+        awaitingDeepLinkJoin = true
         viewModel.onIntent(JoinRoomIntent.CodeChanged(code))
         viewModel.onIntent(JoinRoomIntent.Submit)
         onPendingJoinCodeConsumed()
+    }
+
+    LaunchedEffect(
+        uiState.isSubmitting,
+        uiState.codeError,
+        uiState.errorMessage,
+        uiState.guestBlocked,
+        awaitingDeepLinkJoin
+    ) {
+        if (awaitingDeepLinkJoin && !uiState.isSubmitting) {
+            val stayedOnHomeWithError =
+                uiState.codeError != null || uiState.errorMessage != null || uiState.guestBlocked
+            if (stayedOnHomeWithError) {
+                awaitingDeepLinkJoin = false
+                onDeepLinkJoinSettled()
+            }
+        }
     }
 
     // Business text stays in ViewModel; only selection/focus are local visual state.

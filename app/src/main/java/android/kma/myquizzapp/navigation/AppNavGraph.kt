@@ -3,16 +3,24 @@ package android.kma.myquizzapp.navigation
 import android.kma.myquizzapp.core.common.model.isConfirmedGuest
 import android.kma.myquizzapp.core.ui.components.AuthRequiredDialog
 import android.kma.myquizzapp.presentation.splash.SplashScreen
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +75,16 @@ fun AppNavGraph(
     // Lời nhắn đang hiện; null = không có hộp thoại nào.
     var authPromptMessage by remember { mutableStateOf<String?>(null) }
     var pendingJoinCode by remember { mutableStateOf<String?>(null) }
+    var isJoiningFromDeepLink by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentDestination) {
+        if (currentDestination != null &&
+            !currentDestination.hasRoute(Route.Splash::class) &&
+            !currentDestination.hasRoute(Route.Home::class)
+        ) {
+            isJoiningFromDeepLink = false
+        }
+    }
 
     val navigateToAuth = {
         navController.navigate(Route.AuthGraph) {
@@ -106,6 +124,7 @@ fun AppNavGraph(
             }
 
             is AppDeepLink.JoinRoom -> {
+                isJoiningFromDeepLink = true
                 pendingJoinCode = deepLink.code
                 if (currentDestination?.hasRoute(Route.Home::class) != true) {
                     navController.navigate(Route.MainGraph) {
@@ -215,8 +234,9 @@ fun AppNavGraph(
                     onCurrentUserChanged = currentUserViewModel::refresh,
                     sessionRecovery = currentUserViewModel.sessionRecovery,
                     onRetrySession = currentUserViewModel::retrySession,
-                    pendingJoinCode = pendingJoinCode,
-                    onPendingJoinCodeConsumed = { pendingJoinCode = null }
+                    pendingJoinCode = { pendingJoinCode },
+                    onPendingJoinCodeConsumed = { pendingJoinCode = null },
+                    onDeepLinkJoinSettled = { isJoiningFromDeepLink = false }
                 )
                 quizManageGraph(navController, requireAuth = requireAuth)
                 quizPreviewGraph(navController)
@@ -237,6 +257,32 @@ fun AppNavGraph(
                 navigateToAuth()
             },
         )
+    }
+    if (isJoiningFromDeepLink || (initialDeepLink is AppDeepLink.JoinRoom && !socketScreenOwnsConnectionUi)) {
+        DeepLinkJoinLoadingOverlay()
+    }
+}
+
+@Composable
+private fun DeepLinkJoinLoadingOverlay() {
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CircularProgressIndicator()
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = "Đang vào phòng...",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
+        }
     }
 }
 
