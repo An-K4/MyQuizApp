@@ -25,7 +25,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Android App Links for password reset deep linking -->
+            <!-- Android App Links allowlist (web-only routes like /admin, /auth/callback stay in browser) -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
 
@@ -39,6 +39,26 @@
                 <data
                     android:host="myquizz.dpdns.org"
                     android:path="/reset-password/link"
+                    android:scheme="https" />
+                <data
+                    android:host="myquizz.dpdns.org"
+                    android:path="/join"
+                    android:scheme="https" />
+                <data
+                    android:host="myquizz.dpdns.org"
+                    android:pathPrefix="/quizzes/"
+                    android:scheme="https" />
+                <data
+                    android:host="myquizz.dpdns.org"
+                    android:path="/discover"
+                    android:scheme="https" />
+                <data
+                    android:host="myquizz.dpdns.org"
+                    android:pathPrefix="/history/"
+                    android:scheme="https" />
+                <data
+                    android:host="myquizz.dpdns.org"
+                    android:path="/library"
                     android:scheme="https" />
             </intent-filter>
         </activity>

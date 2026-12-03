@@ -53,9 +53,18 @@ fun JoinRoomCard(
     modifier: Modifier = Modifier,
     exitMessage: String? = null,
     onExitMessageShown: () -> Unit = {},
+    pendingJoinCode: String? = null,
+    onPendingJoinCodeConsumed: () -> Unit = {},
     viewModel: JoinRoomViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(pendingJoinCode) {
+        val code = pendingJoinCode ?: return@LaunchedEffect
+        viewModel.onIntent(JoinRoomIntent.CodeChanged(code))
+        viewModel.onIntent(JoinRoomIntent.Submit)
+        onPendingJoinCodeConsumed()
+    }
 
     // Business text stays in ViewModel; only selection/focus are local visual state.
     var codeSelection by remember { mutableStateOf(TextRange.Zero) }
