@@ -27,10 +27,11 @@
 }
 -keep @kotlinx.serialization.Serializable class android.kma.myquizzapp.** { *; }
 
-# Retrofit API interfaces & generic return types.
+# Retrofit API interfaces & generic return types (including custom Result<T> CallAdapter).
 -keep,allowobfuscation,allowshrinking interface retrofit2.Call
 -keep,allowobfuscation,allowshrinking class retrofit2.Response
 -keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
+-keep,allowobfuscation,allowshrinking interface android.kma.myquizzapp.core.common.result.Result
 
 # Socket.IO / Engine.IO reflection & event emitters.
 -dontwarn io.socket.**
