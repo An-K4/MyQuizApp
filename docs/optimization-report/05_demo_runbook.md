@@ -1,6 +1,6 @@
 # Kịch bản Trình diễn Trực quan — Báo cáo Cân bằng Hiệu năng & Bảo mật MyQuizApp
 
-> Hướng dẫn thực hành cho buổi trình diễn thứ Sáu: **0 dòng lệnh terminal lúc trình diễn** (chỉ dùng điện thoại thật `Vsmart Live 4` + công cụ giao diện Android Studio), tập trung vào các hạng mục **có bằng chứng đo đạc & đối lập trực quan giữa Bản chưa tối ưu (`83dfb7a`) và Bản đã tối ưu (`07dc8da`)**. Không trình chiếu mã phiên (token), cookie, mật khẩu hoặc thông tin cá nhân.
+> Hướng dẫn thực hành cho buổi trình diễn thứ Sáu: **0 dòng lệnh terminal lúc trình diễn** (chỉ dùng điện thoại thật `Vsmart Live 4` + công cụ giao diện Android Studio), tập trung vào các hạng mục **có bằng chứng đo đạc & đối lập trực quan giữa Bản chưa tối ưu (`83dfb7a`) và Bản đã tối ưu (`f37fb4f`)**. Không trình chiếu mã phiên (token), cookie, mật khẩu hoặc thông tin cá nhân.
 
 ---
 
@@ -30,23 +30,29 @@
 
 ---
 
-## 2. Hai bản APK Chưa tối ưu / Đã tối ưu đã đóng gói sẵn để đối chiếu
+## 2. Bộ APK Chưa tối ưu / Đã tối ưu đã đóng gói sẵn để đối chiếu
 
-Trên máy cục bộ đã đóng gói sẵn 2 bản APK trong `tools/output/demo-apks/` (thư mục bị Git bỏ qua, không đi kèm kho mã nguồn):
+Trên máy cục bộ đã đóng gói sẵn 3 tệp APK trong `tools/output/demo-apks/` (thư mục bị Git bỏ qua, không đi kèm kho mã nguồn):
 - **Bản chưa tối ưu (`83dfb7a` — trước T20, T18, T21, T26, T10, T13–T15, T07–T08):** `tools/output/demo-apks/before-debug.apk` (26,157,116 B, SHA-256 `C050613190BE4E0BFD1CB3EB50A330244A26599A1FD35830A2B1900F872B58C6`).
 - **Bản đã tối ưu (`main` `f37fb4f`):**
   - `tools/output/demo-apks/after-debug.apk` (26,57 MB / 27,859,810 B, SHA-256 `EE5E5F393C688496AF539E06D6100D9D2D4205DEC5D46DF31E78C4B191FC73DA`) — dùng để so sánh công bằng `debug` với `before-debug.apk` cho 7 tiêu chí runtime.
   - `tools/output/demo-apks/after-release-r8.apk` (4,25 MB / 4,458,835 B, SHA-256 `0763C49BBBB9DE424D971C90FF1E592EAD8A47049A2F186D117009680F08A398`) — dùng riêng cho tiêu chí chốt **T22 (Build → Analyze APK)** đối chiếu với `after-debug.apk` trên cùng mã nguồn.
 
-**Lệnh chuyển đổi nhanh giữa 2 bản khi cần đối chiếu trực tiếp (chỉ chạy trước khi đổi bản, giữ nguyên tài khoản đăng nhập):**
+**Lệnh chuyển đổi giữa 2 bản (lưu ý nâng/hạ phiên bản Room DB `v2 ↔ v3`):**
 ```powershell
-adb install -r -d "tools\output\demo-apks\before-debug.apk"   # Chuyển sang bản CHƯA tối ưu
-adb install -r    "tools\output\demo-apks\after-debug.apk"    # Chuyển sang bản ĐÃ tối ưu
+# Chiều ngược (từ bản ĐÃ tối ưu v3 quay về bản CHƯA tối ưu v2):
+# Bắt buộc xóa dữ liệu app trước vì bản cũ chỉ đọc được Room DB v2, sau đó đăng nhập lại.
+adb shell pm clear android.kma.myquizzapp
+adb install -r -d "tools\output\demo-apks\before-debug.apk"
+
+# Chiều xuôi (từ bản CHƯA tối ưu v2 nâng lên bản ĐÃ tối ưu v3 — khuyên dùng lúc trình diễn):
+# Giữ nguyên tài khoản đăng nhập và tự động chạy MIGRATION_2_3 mã hóa cookie cũ sang enc:v1:...
+adb install -r "tools\output\demo-apks\after-debug.apk"
 ```
 
 ---
 
-## 3. Bảng tổng quan các hạng mục trình diễn (Chưa tối ưu `83dfb7a` vs Đã tối ưu `64d70bb`)
+## 3. Bảng tổng quan các hạng mục trình diễn (Chưa tối ưu `83dfb7a` vs Đã tối ưu `f37fb4f`)
 
 | Nhóm | Hạng mục trình diễn | Bản chưa tối ưu (`before-debug.apk`) | Bản đã tối ưu (`after-debug.apk`) | Công cụ trực quan (0 dòng lệnh) |
 |---|---|---|---|---|
@@ -61,7 +67,7 @@ adb install -r    "tools\output\demo-apks\after-debug.apk"    # Chuyển sang b�
 
 ---
 
-## 4. Kịch bản trình diễn trực quan (6–7 phút, 0 dòng lệnh)
+## 4. Kịch bản trình diễn trực quan (7–8 phút, 0 dòng lệnh)
 
 | Thời lượng | Màn trình diễn | Thao tác trực tiếp | Điểm nhấn cân bằng Hiệu năng ↔ Bảo mật |
 |---|---|---|---|
@@ -92,3 +98,19 @@ flowchart LR
         D4 -- "TLS hợp lệ (System CA)" --> D6["Kết nối an toàn tới Máy chủ / S3"]
     end
 ```
+
+---
+
+## 6. Bản đồ tệp & hàm tra nhanh khi giảng viên hỏi code (`Ctrl+Shift+N` trong Android Studio)
+
+| Hạng mục demo | Tệp cần mở nhanh | Lớp / hàm trọng tâm để chỉ cho giảng viên |
+|---|---|---|
+| **1. Độ mượt cuộn Trang chủ (T20)** | `core/ui/.../components/RemoteImage.kt`<br>`feature/home/.../presentation/HomeScreen.kt`<br>`core/ui/.../components/HomeSectionRow.kt` | `RemoteImagePlaceholder` (đổi `BoxWithConstraints` → `Box` + `Modifier.layout` + `computePlaceholderLogoSizePx`), `contentType` & `remember(uiState.homeSections)` |
+| **2. Trì hoãn tìm kiếm Thư viện (T26)** | `feature/quiz-manage/.../quizmanagelist/QuizManageListViewModel.kt` | `debouncedKeyword` (`debounce(300)` khi gõ, 0 ms lúc đầu/xóa trắng) + `flatMapLatest` hủy request cũ |
+| **3. Bộ nhớ đệm ảnh tách phiên (T18)** | `core/ui/.../image/AppImageLoader.kt`<br>`app/.../MyQuizzApplication.kt` | `AppImageLoader.create(...)`: `maxSizePercent(0.20)`, `maxSizeBytes(50L * 1024 * 1024)`, `crossfade(false)`, `respectCacheHeaders(false)`, `OkHttpClient` riêng không cookie |
+| **4. RAM & Vòng đời Socket (T21)** | `core/network/.../socket/GameSocketClient.kt` | `socketRef.getAndSet(socket)` tự gọi `off()` + `disconnect()` socket cũ khi kết nối chồng lấn |
+| **5. Mã hóa Cookie Keystore & Chặn sao lưu (T07 + T08)** | `core/database/.../cookie/CookieValueCipher.kt`<br>`core/database/.../cookie/RoomCookieStore.kt`<br>`core/database/.../MyQuizzDatabase.kt`<br>`app/src/main/res/xml/backup_rules.xml`<br>`app/src/main/res/xml/data_extraction_rules.xml` | `AesGcmCookieCipher` / `AndroidKeystoreCookieCipher` (`AES/GCM/NoPadding`, IV 12B, AAD `domain\|path\|name`), `RoomCookieStore` (`decryptCache`, lazy re-encrypt v2 → v3), `MIGRATION_2_3`, `allowBackup="false"` & `<exclude domain="database">` |
+| **6. Chặn tệp giả & nén ảnh lặp (T14 & T15)** | `core/common/.../validator/ImageUploadValidation.kt`<br>`feature/quiz-manage/.../util/ImageCompressor.kt`<br>`app/.../profile/AvatarImagePreparer.kt` | `isAllowedContentScheme`, `isSupportedImageMagicBytes` (12 byte JPEG/PNG/WebP), `ImageCompressor.compress` (`inSampleSize` ≤ 1280px, vòng lặp quality `90→40` & scale `0,75x` về ≤ 1,95 MiB, `bitmap.recycle()`) |
+| **7. Kênh truyền HTTPS/WSS 2 lớp (T10)** | `app/src/main/res/xml/network_security_config.xml`<br>`app/src/debug/res/xml/network_security_config.xml`<br>`core/network/.../security/TransportSecurityPolicy.kt` | `<certificates src="system" />` vs `<debug-overrides>`, `HttpsOnlyInterceptor` (`IOException` chặn `http://`/`ws://`), `TransportSecurityPolicyTest` |
+| **8. Chặn dữ liệu đầu vào rác (T03)** | `feature/auth/.../validation/AuthValidator.kt`<br>`core/common/.../validator/` | Các hàm kiểm tra định dạng email/mật khẩu/độ dài chặn ngay tại UI trước khi gọi API |
+| **9. Cú chốt R8 / ProGuard Release (T22)** | `app/build.gradle.kts`<br>`app/proguard-rules.pro` | `isMinifyEnabled = true`, `isShrinkResources = true`, `-renamesourcefileattribute SourceFile`, `-assumenosideeffects` cắt `Timber.v/d/i` & `Log.v/d/i` |

@@ -14,26 +14,26 @@ Bảng thể hiện phân lô cân bằng L0–L4 thay cho số lô theo chuyên
 | [ ] | T04 | 0 | Sửa cold-start offline/session Unknown | T01 | Đã merge PR #10 (`a2d5cb8`); user đã test nhánh, smoke test main chưa xác nhận |
 | [ ] | T05 | 0 | Khôi phục ngữ nghĩa chọn/lưu cookie | — | Đã merge PR #11 (`c8d9463`); test Room và smoke upgrade phiên PASS, chưa xác nhận toàn bộ nghiệm thu |
 | [ ] | T06 | 0 | Chặn race refresh/logout/session | T05 | Đã merge PR #12 (`0938638`); unit test, build, lint PASS trên code `9430056`; đã cài đè, chờ smoke test thiết bị/backend |
-| [ ] | T07 | 2 | Mã hóa cookie bằng Keystore và migration | T05, T06 | Chưa bắt đầu |
-| [ ] | T08 | 2 | Chính sách backup/restore dữ liệu bảo mật | T07 | Chưa bắt đầu |
+| [ ] | T07 | 2 | Mã hóa cookie bằng Keystore và migration | T05, T06 | Đã merge PR #27 (`ae18843`, commit `692f40a`); mã hóa `AES-256-GCM` qua Android Keystore + `MIGRATION_2_3` + RAM cache, `RoomCookieStoreEncryptionTest` (4/4) & Database Inspector trên Live 4 PASS (`enc:v1:...`, `encrypted = 1`); chờ smoke release |
+| [ ] | T08 | 2 | Chính sách backup/restore dữ liệu bảo mật | T07 | Đã merge PR #28 (`c64b824`, commit `da0d209`); `allowBackup="false"`, `backup_rules.xml` & `data_extraction_rules.xml` loại trừ `myquizz.db`/`datastore/`/`sharedpref`, `BackupPolicyConfigTest` PASS; chờ smoke release |
 | [ ] | T09 | 2 | Tích hợp C04 guestToken có bảo vệ | T07, B1 | Chưa bắt đầu |
 | [ ] | T10 | 3 | Tách Dev/Production và kiểm soát HTTPS/WSS | — | Đã merge PR #21 (`f1dbd5d`); `network_security_config` tách debug/release + `HttpsOnlyInterceptor` + `TransportSecurityPolicyTest` PASS; chưa smoke release |
 | [ ] | T11 | 3 | Pinning API và socket, chính sách host upload | T10, Backend | Chưa bắt đầu (BLOCKED B2: cần SPKI/backup pin từ Backend) |
-| [ ] | T12 | 1 | Bảo vệ deep link/reset Intent | —, xác nhận domain | Đã merge PR #16 (`45f81aa`); unit test/lint/build PASS; App Link trên Live 4 báo `Status: ask` (domain verification còn BLOCKED B3) |
+| [ ] | T12 | 1 | Bảo vệ deep link/reset Intent | —, xác nhận domain | Đã merge PR #16 (`45f81aa`), PR #29 (`07dc8da`), PR #30 (`87dd305`); mở rộng App Links strict validation + live-match guard + `/join` loading overlay, unit test/lint/build PASS; auto-verify trên Live 4 còn BLOCKED B3 (`assetlinks.json`) |
 | [ ] | T13 | 1 | Audit permission/component/URI | — | Đã merge PR #15 (`a9d9b9d`); audit merged manifest debug/release + chặn URI ngoài `content://`; còn test cross-app URI thiết bị |
-| [ ] | T14 | 3 | Kiểm tra ảnh quiz trước upload | T03, T10 | Chờ PR/merge (`work/t14-quiz-image-validation` `bbd3bfd`): kiểm tra magic bytes JPEG/PNG/WebP + downscale/chặn >2 MiB trước presign/PUT; unit test/lint PASS |
-| [ ] | T15 | 3 | Kiểm tra ảnh avatar trước upload | T03, T10 | Chờ PR/merge (`work/t15-avatar-image-validation` `0c1dccd`): kiểm tra magic bytes đầu vào/đầu ra JPEG + chặn >2 MiB trước presign/PUT; unit test/lint PASS |
+| [ ] | T14 | 3 | Kiểm tra ảnh quiz trước upload | T03, T10 | Đã merge PR #22 (`66c5f58`) & PR #26 (`3497830`, dedup `ImageUploadValidation`); kiểm tra 12 byte magic bytes JPEG/PNG/WebP + nén lặp ≤ 2 MiB trước presign/PUT; test thiết bị trên Live 4 chặn file giả 0 request PASS |
+| [ ] | T15 | 3 | Kiểm tra ảnh avatar trước upload | T03, T10 | Đã merge PR #23 (`e72b96c`) & PR #26 (`3497830`); kiểm tra magic bytes đầu vào/đầu ra JPEG + nén lặp ≤ 2 MiB trước presign/PUT; test thiết bị trên Live 4 chặn `demo_payload.jpg` & `demo_oversize_fake_3mb.jpg` 0 request PASS |
 | [ ] | T16 | 3 | Hợp đồng chống gian lận và xác thực môi trường | Backend | Chưa bắt đầu |
-| [ ] | T17 | 3 | Tương thích tra phòng và lifecycle socket có kiểm chứng | T01, T10, T16 | Chờ PR/merge lát cắt DTO/ACK (`work/t17-socket-bug01-ack` `9710a30`): sửa `BUG-ANDROID-01` (`PublicGameSessionDto`), thêm test ACK payload/timeout; chờ E2E đo ACK trên thiết bị |
+| [ ] | T17 | 3 | Tương thích tra phòng và lifecycle socket có kiểm chứng | T01, T10, T16 | Đã merge PR #24 (`64d70bb`, commit `9710a30`); sửa `BUG-ANDROID-01` (`PublicGameSessionDto`), thêm test ACK payload/timeout; chờ E2E đo ACK trên thiết bị |
 | [ ] | T18 | 1 | Đo và tối ưu Coil/cache ảnh | T01 | Đã merge PR #17 (`fc263fa`); `AppImageLoader` giới hạn 20% RAM/50 MiB disk, `respectCacheHeaders=false`; mẫu kiểm chứng warm-disk PSS PASS, chưa đo cold-cache nhiều lượt |
 | [ ] | T19 | 1 | Startup và Baseline Profile có benchmark | T01, T04 | Chưa bắt đầu |
 | [ ] | T20 | 1 | Đo/sửa điểm nghẽn Compose và frame | T01 | Đã merge PR #14 (`27e767e`); đã đo 5 lượt after + trace after (kèm caveat `High input latency`/nhiệt độ), chờ smoke/release |
 | [ ] | T21 | 2 | Rà rò bộ nhớ theo lifecycle | T01 | Đã merge PR #19 (`d2b7307`); kiểm tra xoay 4 lần + bg/fg trên Live 4 không rò Activity (`Activities: 1`, `PSS: 166,024 KB`), sửa cleanup socket cũ + `GameSocketClientLifecycleTest` PASS |
-| [ ] | T22 | 4 | R8, signing và smoke test release | T07–T15 | Chưa bắt đầu |
+| [ ] | T22 | 4 | R8, signing và smoke test release | T07–T15 | Đã merge PR #31 (`f37fb4f`, commit `bd80be2`); bật `isMinifyEnabled` + `isShrinkResources`, cắt `Timber.v/d/i` & `Log.v/d/i`, APK giảm 26,57 MB → 4,25 MB (-84,0%), `ReleaseHardeningConfigTest` & `assembleRelease` PASS; chờ smoke test `after-release-r8.apk` trên thiết bị (T24) |
 | [ ] | T23 | 4 | Đo after và so sánh hiệu năng | T01, T04, T17–T21, T26–T27 | Chưa bắt đầu |
 | [ ] | T24 | 4 | Regression bảo mật và UAT | T02–T17, T22 | Chưa bắt đầu |
 | [ ] | T25 | 4 | Báo cáo hai môn, bằng chứng và giới hạn | T23, T24 | Chưa bắt đầu |
-| [ ] | T26 | 3 | Đo và tối ưu request REST có bằng chứng | T01 | Đã merge PR #20 (`99da7e0`); debounce tìm kiếm Thư viện 300ms (gõ nhanh 7 ký tự giảm 7→1 request), unit test/lint PASS; chưa chụp Network Inspector after |
+| [ ] | T26 | 3 | Đo và tối ưu request REST có bằng chứng | T01 | Đã merge PR #20 (`99da7e0`); debounce tìm kiếm Thư viện 300ms (gõ nhanh 7 ký tự giảm 7→1 request), unit test/lint & kiểm chứng Network Inspector trên Live 4 PASS |
 | [ ] | T27 | 3 | Đo và tối ưu tiêu hao năng lượng | T01, T17 | Chưa bắt đầu |
 
 ## Phân lô cân bằng và mốc báo cáo gần

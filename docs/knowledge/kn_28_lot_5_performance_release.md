@@ -15,8 +15,33 @@ Lưu phương pháp, quyết định tối ưu hoặc không tối ưu, chi phí
 
 ### Đã kiểm chứng sau T20 & T18 (`fc263fa`)
 
-- **T20 (PR #14):** Phân tích `atrace` gốc (73,5 MB) cho thấy `compose:lazy:prefetch:measure` tốn 19,0–35,57 ms/đợt do `BoxWithConstraints` (`SubcomposeLayout`) trong `RemoteImagePlaceholder` và thiếu `contentType` ở `LazyColumn`/`LazyRow`. Thay bằng `Box` + `Modifier.layout` và thêm `contentType`/`remember` giúp `Compose:recompose` trong measure giảm 36→20, `Compose:deactivate` giảm 57%, `outOfFrameExecutor` giảm 57%, khoảng gián đoạn >30 ms giảm 11→2. Lưu ý khi báo cáo `gfxinfo` (jank trung vị 8,98%→0,37%) phải tách caveat `High input latency` (548–586 vs 0–32) và nhiệt độ máy (32,1°C vs 29,0°C).
-- **T18 (PR #17):** Ảnh S3/OCI trong `cache/image_cache/*.0` không có `Cache-Control`/`Expires`; `AppImageLoader` đặt tại `core:ui` (gọi từ `MyQuizzApplication.onCreate()` để không thêm dependency Gradle) giới hạn 20% heap / 50 MiB disk, tắt crossfade, dùng OkHttp riêng không cookie và đặt `respectCacheHeaders(false)`. Mẫu kiểm chứng warm-disk (N=1) giữ nguyên cache cũ 5,2 MB và PSS 201,750 → 198,979 KB.
+- **T20 (PR #14):** Phân tích dấu vết hệ thống `atrace` gốc (**73,5 MB** — ghi hàng trăm nghìn mốc micro-giây của UI Thread & RenderThread trong 30 giây cuộn thật trên `Live 4`) cho thấy `compose:lazy:prefetch:measure` tốn 19,0–35,57 ms/đợt do `BoxWithConstraints` (`SubcomposeLayout`) trong `RemoteImagePlaceholder` và thiếu `contentType` ở `LazyColumn`/`LazyRow`.
+  - **Vì sao bỏ `BoxWithConstraints` sang `Box` + `Modifier.layout` + công thức:** `Box` thường chạy 1 mạch `Composition → Layout → Draw`, còn `BoxWithConstraints` dừng pha Layout để mở thêm lượt Composition con (`SubcomposeLayout`) ngay trong bước đo bố cục. Vì `RemoteImagePlaceholder` không đổi cấu trúc cây UI mà chỉ cần 1 kích thước logo (`min(maxWidth, maxHeight) × 0,9`, trần `192.dp`), `Box` + `Modifier.layout` đo trực tiếp trong 1 lượt Layout duy nhất (0 subcomposition phụ, giữ nguyên hiển thị qua `RemoteImagePlaceholderSizingTest`).
+  - **Vì sao `contentType` tăng độ mượt:** Khi thiếu nhãn loại, `LazyColumn`/`LazyRow` tái sử dụng nhầm khung giữa các mục khác cấu trúc (ô nhập mã phòng, hàng thẻ quiz, tiêu đề...) nên phải phá bỏ cây cũ (`Compose:deactivate` / `onForgotten`) rồi dựng lại. Gắn `contentType` giúp tái sử dụng đúng khung cùng loại.
+  - **Kết quả `atrace`:** `Compose:recompose` trong measure giảm **36 → 20 (-44%)**, `Compose:applyChanges` p95 giảm **51%**, `Compose:deactivate` giảm **57%**, `onForgotten` giảm **59%**, `outOfFrameExecutor` giảm **57%**, khoảng gián đoạn >30 ms giảm **11 → 2**. Lưu ý khi báo cáo `gfxinfo` (jank trung vị 8,98%→0,37%) phải tách caveat `High input latency` (548–586 vs 0–32) và nhiệt độ máy (32,1°C vs 29,0°C).
+
+#### Bảng màu thanh đo `Profile HWUI Rendering (On screen as bars)`
+
+- Đường ngang màu xanh lá (`#2E7D32`): mốc **`16,67 ms`** (ngân sách 1 khung hình ở 60 Hz). Cột dưới vạch = mượt; cột vọt quá vạch = rớt khung hình (jank).
+- Thứ tự các đoạn màu trên mỗi cột (từ dưới lên trên):
+
+| Màu | Mã hex | Pha xử lý | Liên hệ trong MyQuizApp |
+|---|---|---|---|
+| 🟩 Xanh lá đậm | `#1B5E20` | Chờ nhịp VSync / việc nền (Misc) | Thời gian hệ thống chờ giữa 2 khung hình |
+| 🟢 Xanh lá nhạt | `#66BB6A` | Xử lý chạm / vuốt (Input handling) | Phản hồi thao tác chạm/vuốt màn hình |
+| 🩵 Xanh ngọc đậm | `#00897B` | Tính toán hoạt ảnh (Animation) | Hiệu ứng cuộn, chuyển động |
+| 🟦 Xanh dương đậm | `#1565C0` | **Đo & sắp xếp bố cục (Measure / Layout)** | **Đoạn phình cao ở bản chưa tối ưu T20** do `BoxWithConstraints` dựng lồng; sau T20 hạ thấp rõ rệt |
+| 🔵 Xanh dương sáng | `#42A5F5` | Tạo lệnh vẽ (Draw) | Pha Draw của Jetpack Compose |
+| 🩵 Xanh ngọc sáng | `#26C6DA` | Đồng bộ & nạp ảnh lên GPU (Sync & Upload) | Nạp Bitmap ảnh từ Coil (T18) lên GPU |
+| 🟥 Đỏ | `#D32F2F` | Gửi lệnh đồ họa sang GPU (Command Issue) | Giao tiếp RenderThread → GPU |
+| 🟧 Cam | `#FB8C00` | Chờ GPU hoàn tất & lật khung (Swap Buffers) | GPU quá tải nếu đoạn cam dựng cao |
+
+- **T18 (PR #17) — Cấu hình bộ nhớ đệm ảnh 2 tầng `AppImageLoader` (Coil 2.7):**
+  - **Cơ chế 3 tầng:** `MemoryCache` (RAM, Bitmap giải mã sẵn, <1 ms) → `DiskCache` (đĩa `cache/image_cache`, tệp ảnh gốc, ~5–15 ms, không tốn mạng) → `Network` (tải trực tiếp từ máy chủ lưu trữ ảnh **S3/OCI**, không qua Backend Node.js).
+  - **Phân biệt Coil LRU và ART GC:** Heap của app do Android cấp theo từng máy (`ActivityManager.getMemoryClass()`, thường 192–512 MB). Khi tổng ảnh trong `StrongMemoryCache` chạm trần **`20% heap`** (hạ từ mặc định `25%` của Coil để chừa RAM giảm tần suất GC pause), **chính Coil** dùng thuật toán **LRU (Least Recently Used)** đẩy ảnh lâu không dùng nhất sang `WeakMemoryCache` (`WeakReference`); sau khi mất tham chiếu mạnh, **ART GC** (Generational Mark-Sweep) mới thu hồi vùng nhớ `Bitmap` đó. Trên đĩa, Coil mặc định lấy 2% dung lượng trống (kẹp 10–250 MB) nên ta khóa cứng trần **`50 MiB`** (**DiskLruCache**), vẫn đủ 250–1.000 ảnh và giữ nguyên 5,2 MB cache cũ tại `image_cache`.
+  - **`crossfade(false)`:** Tắt hiệu ứng mờ dần (~100–200 ms) để ảnh hiện dứt khoát khi cuộn nhanh và tránh GPU phải vẽ alpha blending qua nhiều khung hình.
+  - **`respectCacheHeaders(false)`:** Ảnh trên S3/OCI không gửi header HTTP `Cache-Control`/`Expires`; tắt kiểm tra header giúp dùng thẳng DiskCache thay vì hỏi lại server (`304`). An toàn không sợ ảnh cũ vì mỗi ảnh tải lên mới đều có URL S3 mới hoàn toàn.
+  - **Tách `OkHttpClient` riêng không gắn Cookie (timeout 15s):** Ngăn rò Cookie phiên đăng nhập sang máy chủ ảnh S3 bên thứ 3; khởi tạo Singleton tại `MyQuizzApplication.onCreate()` (trong `core:ui`, không thêm dependency Gradle) + khóa bằng `AppImageLoaderPolicyTest`. Mẫu kiểm chứng warm-disk (N=1): giữ 5,2 MB cache cũ, `TOTAL PSS` ổn định 201,750 → 198,979 KB.
 
 ### Đã kiểm chứng sau T22 (`f37fb4f`)
 
