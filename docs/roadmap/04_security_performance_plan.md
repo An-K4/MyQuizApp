@@ -26,15 +26,15 @@ Bảng thể hiện phân lô cân bằng L0–L4 thay cho số lô theo chuyên
 | [ ] | T16 | 3 | Hợp đồng chống gian lận và xác thực môi trường | Backend | Chưa bắt đầu |
 | [ ] | T17 | 3 | Tương thích tra phòng và lifecycle socket có kiểm chứng | T01, T10, T16 | Đã merge PR #24 (`64d70bb`, commit `9710a30`); sửa `BUG-ANDROID-01` (`PublicGameSessionDto`), thêm test ACK payload/timeout; chờ E2E đo ACK trên thiết bị |
 | [ ] | T18 | 1 | Đo và tối ưu Coil/cache ảnh | T01 | Đã merge PR #17 (`fc263fa`); `AppImageLoader` giới hạn 20% RAM/50 MiB disk, `respectCacheHeaders=false`; mẫu kiểm chứng warm-disk PSS PASS, chưa đo cold-cache nhiều lượt |
-| [ ] | T19 | 1 | Startup và Baseline Profile có benchmark | T01, T04 | Chưa bắt đầu |
+| [ ] | T19 | 1 | Startup và Baseline Profile có benchmark | T01, T04 | Đã đo kiểm soát trên `after-release-r8.apk` (`6e33d77`, Live 4, N=5): `verify` median `318 ms` → `speed-profile` (`baseline.prof` 5,4 KB tích hợp) median `237 ms` (-25,5%), Hot `86 ms`; custom Macrobenchmark profile BLOCKED trên Android 11 chưa root (< API 33) |
 | [ ] | T20 | 1 | Đo/sửa điểm nghẽn Compose và frame | T01 | Đã merge PR #14 (`27e767e`); đã đo 5 lượt after + trace after (kèm caveat `High input latency`/nhiệt độ), chờ smoke/release |
 | [ ] | T21 | 2 | Rà rò bộ nhớ theo lifecycle | T01 | Đã merge PR #19 (`d2b7307`); kiểm tra xoay 4 lần + bg/fg trên Live 4 không rò Activity (`Activities: 1`, `PSS: 166,024 KB`), sửa cleanup socket cũ + `GameSocketClientLifecycleTest` PASS |
-| [ ] | T22 | 4 | R8, signing và smoke test release | T07–T15 | Đã merge PR #31 (`f37fb4f`, commit `bd80be2`); bật `isMinifyEnabled` + `isShrinkResources`, cắt `Timber.v/d/i` & `Log.v/d/i`, APK giảm 26,57 MB → 4,25 MB (-84,0%), `ReleaseHardeningConfigTest` & `assembleRelease` PASS; chờ smoke test `after-release-r8.apk` trên thiết bị (T24) |
-| [ ] | T23 | 4 | Đo after và so sánh hiệu năng | T01, T04, T17–T21, T26–T27 | Chưa bắt đầu |
-| [ ] | T24 | 4 | Regression bảo mật và UAT | T02–T17, T22 | Chưa bắt đầu |
-| [ ] | T25 | 4 | Báo cáo hai môn, bằng chứng và giới hạn | T23, T24 | Chưa bắt đầu |
+| [ ] | T22 | 4 | R8, signing và smoke test release | T07–T15 | Đã merge PR #31 (`f37fb4f`) & PR #33 (`6e33d77`, fix keep generic `Result<T>`); APK giảm 26,57 MB → 4,25 MB (-84,0%), `ReleaseHardeningConfigTest` + `assembleRelease` + smoke test thực tế trên Live 4 (4 tab, Keystore, deep link, 0 log debug) PASS |
+| [ ] | T23 | 4 | Đo after và so sánh hiệu năng | T01, T04, T17–T21, T26–T27 | Đã tổng hợp bảng Before/After cho T20 (`atrace` + `gfxinfo`), T26 (7→1 req), T18 (`AppImageLoader`), T21 (RAM/socket), T19 (`318→237 ms`), T27 (`-40,18 mAh`/15 phút), Release R8 PSS (`126,478 KB`); còn Socket ACK E2E & Coil cold-cache N≥5 là PARTIAL |
+| [ ] | T24 | 4 | Regression bảo mật và UAT | T02–T17, T22 | Đã smoke test `after-release-r8.apk` (`6e33d77`) trên Live 4: không `DEBUGGABLE`/`ALLOW_BACKUP`, 0 log debug/nhạy cảm, 4 tab + Keystore cookie + chặn `/admin/users` PASS; phần phụ thuộc Backend (B1–B5: C04/pinning/assetlinks/attestation) ghi BLOCKED |
+| [ ] | T25 | 4 | Báo cáo hai môn, bằng chứng và giới hạn | T23, T24 | Đã tổng hợp đầy đủ số liệu, 7 hình minh họa, giới hạn khoa học và bảng dẫn chứng vào `docs/optimization-report/` & `REPORT_SLIDE_BRIEF.md` (cục bộ) |
 | [ ] | T26 | 3 | Đo và tối ưu request REST có bằng chứng | T01 | Đã merge PR #20 (`99da7e0`); debounce tìm kiếm Thư viện 300ms (gõ nhanh 7 ký tự giảm 7→1 request), unit test/lint & kiểm chứng Network Inspector trên Live 4 PASS |
-| [ ] | T27 | 3 | Đo và tối ưu tiêu hao năng lượng | T01, T17 | Chưa bắt đầu |
+| [ ] | T27 | 3 | Đo và tối ưu tiêu hao năng lượng | T01, T17 | Đã đo phiên 15 phút không cắm sạc qua ADB Wi-Fi trên Live 4 (`after-release-r8.apk`, `6e33d77`, độ sáng khóa 39): `70% → 69%` (`-40,18 mAh`, `33,2→32,0°C`, `PSS 91,6→139,5 MB`, `Activities: 1`); PARTIAL do khác build/độ sáng với T01 và bước nhảy fuel-gauge |
 
 ## Phân lô cân bằng và mốc báo cáo gần
 

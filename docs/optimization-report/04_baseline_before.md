@@ -156,6 +156,38 @@
 - **So sánh trung vị 5 lượt (before → after):** jank `gfxinfo` **8,98% (6,70–10,02%) → 0,37% (0,08–1,12%)**; `Slow UI thread` **17 → 3**; `Frame deadline missed` **26 → 4**; p50 **11 → 5 ms**; p95 **18 → 5 ms**; p99 **26 → 11 ms**.
 - **Giới hạn và yếu tố gây nhiễu cần nêu rõ:** Ở đợt before (18:10, 32,1°C), `Number High input latency` là 548–586, trong khi đợt after (22:55, 29,0°C) chỉ là 0–32; đồng thời `Choreographer#doFrame` p50 cũng giảm (4,15 → 2,26 ms), có thể chịu ảnh hưởng của nhiệt độ/trạng thái nền thiết bị và bộ nhớ cache ảnh ấm. Vì vậy **không quy toàn bộ mức giảm jank `gfxinfo` cho riêng thay đổi code**; bằng chứng nhân quả trực tiếp cho thay đổi code nằm ở bảng so sánh trace (`Compose:recompose` trong measure giảm đúng từ 36→20, `Compose:deactivate` giảm 57%, `outOfFrameExecutor` giảm 57%, gián đoạn >30 ms giảm 11→2). Kiểm thử tự động đã chạy: `:core:ui:testDebugUnitTest`, `:feature:home:testDebugUnitTest`, `:core:ui:lintDebug`, `:feature:home:lintDebug`, `:app:assembleDebug` đều PASS; chưa chạy full CI trên GitHub hoặc bản release/profileable.
 
+## T24 — Smoke test bản Release R8 trên Live 4 (05/12/2026)
+
+- **Phát hiện & sửa lỗi R8 thực tế (PR #33, `6e33d77`):** Khi cài `after-release-r8.apk` lần đầu lên `Live 4`, app crash lúc khởi chạy (`IllegalStateException: Result phải có generic` trong `ResultCallAdapterFactory`) vì R8 full mode xóa thuộc tính generic `Signature` của `android.kma.myquizzapp.core.common.result.Result`. Đã bổ sung rule tối thiểu `-keep,allowobfuscation,allowshrinking interface android.kma.myquizzapp.core.common.result.Result` trong `app/proguard-rules.pro` và khóa bằng `ReleaseHardeningConfigTest`.
+- **Kết quả build & cài đặt lại:** `after-release-r8.apk` giữ nguyên dung lượng **4,25 MB** (`4,458,835 B`), SHA-256 `E8898C9A2F6BD262E01ED8CDAED287D3FC3C691408FD117C27A26E83261F4B34`. `dumpsys package` xác nhận `flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]` (không có `DEBUGGABLE`, không có `ALLOW_BACKUP`).
+- **UAT & kiểm tra logcat:** Cài đè giữ phiên đăng nhập từ bản debug (Keystore AES-256-GCM giải mã mượt), tải dữ liệu Home thật, chuyển qua cả 4 tab (`Trang chủ`, `Thư viện`, `Hoạt động`, `Hồ sơ`), thử deep link web-only bị chặn (`https://myquizz.dpdns.org/admin/users` bị OS từ chối trước khi gọi Activity). Tiến trình ổn định (PID `15549`), `logcat` ghi nhận **0 dòng crash/exception/Timber/Set-Cookie/Authorization/Bearer**.
+
+## T19 — Startup & ART Baseline Profile trên Release R8 (05/12/2026)
+
+- **Cấu hình thực tế trong APK:** `after-release-r8.apk` (`6e33d77`) đã chứa sẵn `assets/dexopt/baseline.prof` (`5,417 B`), `baseline.profm` (`787 B`) từ AndroidX/Compose cùng `androidx.profileinstaller`. Tự sinh custom Baseline Profile bằng Macrobenchmark bị **BLOCKED** trên `Live 4` (Android 11 / API 30 chưa root; Macrobenchmark không root yêu cầu API 33+).
+- **Loạt đo kiểm soát trên cùng `after-release-r8.apk` (Live 4 / Android 11, raw tại `tools/output/t19-startup-release-20261205-205204/` và `tools/output/t19-art-profile-20261205-205344/`, bị Git ignore):**
+
+| Kịch bản (N=5, `am start -W`) | Các mẫu `TotalTime` (ms) | Trung vị (ms) | Phạm vi (ms) | Ghi chú |
+|---|---|---:|---|---|
+| Release R8 Cold (mặc định sau cài) | 303, 294, 375, 287, 294 | **294** | 287–375 | Không so trực tiếp với Debug T01 (`2665–2753 ms`) |
+| Release R8 Hot relaunch | 91, 87, 86, 73, 73 | **86** | 73–91 | `LaunchState: HOT` |
+| Release R8 Cold — `cmd package compile -m verify -f` (không AOT) | 319, 307, 305, 318, 323 | **318** | 305–323 | Đối chứng không dùng ART profile |
+| Release R8 Cold — `cmd package compile -m speed-profile -f` (`baseline.prof` AOT) | 241, 228, 237, 245, 226 | **237** | 226–245 | **Giảm 81 ms (-25,5%)**, hai khoảng không chồng lấn |
+
+## T23 — Mẫu kiểm chứng Home scroll & RAM trên Release R8 (05/12/2026)
+
+- Kịch bản 30 giây cuộn Home (`21 swipe`, `30,11 s`) trên `after-release-r8.apk` đã biên dịch `speed-profile` (raw tại `tools/output/t23-release-home-20261205-205528/`): **1262 frames**, janky `82` (`6,50%`), `p50/p90/p95/p99 = 9 / 15 / 18 / 23 ms`, **`Missed Vsync: 0`**, `Slow UI thread: 9`, `Frame deadline missed: 15`, `High input latency: 328` (yếu tố nhiễu từ `input swipe`).
+- `dumpsys meminfo` ngay sau cuộn: **`TOTAL PSS: 126,478 KB`** (~123,5 MB), `TOTAL RSS: 213,620 KB`, `Activities: 1`, `ViewRootImpl: 1`.
+
+## T27 — Pin toàn thiết bị After (15 phút không cắm sạc, 07/12/2026)
+
+- Thiết bị: `Live 4` / Android 11, ADB qua Wi-Fi (`192.168.1.12:5555`), cài `after-release-r8.apk` (`6e33d77`). Độ sáng khóa tay **`39`** (`mode = 0`), `screen_off_timeout = 300000 ms`, màn hình bật liên tục trên Trang chủ; vuốt dọc xen kẽ mỗi ~20 giây trong **900,9 giây** (`42 swipe`, `PID 25829` không restart). Raw tại `tools/output/t27-battery-after-20261207-204933/` (bị Git ignore).
+- Kiểm tra nguồn đầu, giữa (304,4 s; 607,0 s) và cuối phiên đều xác nhận `AC/USB/Wireless powered = false`, `status = 3` (đang xả):
+  - **Trước:** `70%`, `Charge counter: 2,892,960 µAh`, `33,2°C`, `TOTAL PSS: 91,609 KB`, `Activities: 1`, `ViewRootImpl: 1`.
+  - **Sau (900,9 s):** `69%`, `Charge counter: 2,852,780 µAh`, `32,0°C`, `TOTAL PSS: 139,485 KB`, `Activities: 1`, `ViewRootImpl: 1`.
+  - **Chênh lệch toàn máy:** **`-1%`**, **`-40,180 µAh` (`-40,18 mAh`)** (so với T01 pilot `-2%`, `-81,08 mAh` trong 900,4 s).
+- **Giới hạn khoa học cần nêu rõ:** (1) T01 pilot chạy trên bản `debug` và chưa ghi độ sáng màn hình, còn T27 chạy trên `after-release-r8.apk` ở độ sáng khóa `39`; (2) cảm biến `Charge counter` trên `Live 4` nhảy theo bước lượng tử thô (~40 mAh/bước ~1% pin). Do đó chỉ ghi nhận đây là bằng chứng định hướng toàn thiết bị ổn định nhiệt/pin/RAM trong 15 phút, không quy kết toàn bộ mức giảm cho riêng thay đổi mã nguồn.
+
 ## Các số liệu còn thiếu
 
 | Nội dung | Trạng thái | Lý do / bước tiếp |
