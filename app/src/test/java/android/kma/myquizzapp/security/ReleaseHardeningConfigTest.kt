@@ -35,5 +35,6 @@ class ReleaseHardeningConfigTest {
         assertTrue(rules.contains("-assumenosideeffects class timber.log.Timber"))
         assertTrue(rules.contains("-assumenosideeffects class android.util.Log"))
         assertTrue(rules.contains("kotlinx.serialization.Serializable"))
+        assertTrue(rules.contains("android.kma.myquizzapp.core.common.result.Result"))
     }
 }
