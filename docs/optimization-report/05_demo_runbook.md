@@ -36,7 +36,7 @@ Trên máy cục bộ đã đóng gói sẵn 3 tệp APK trong `tools/output/dem
 - **Bản chưa tối ưu (`83dfb7a` — trước T20, T18, T21, T26, T10, T13–T15, T07–T08):** `tools/output/demo-apks/before-debug.apk` (26,157,116 B, SHA-256 `C050613190BE4E0BFD1CB3EB50A330244A26599A1FD35830A2B1900F872B58C6`).
 - **Bản đã tối ưu (`main` `f37fb4f`):**
   - `tools/output/demo-apks/after-debug.apk` (26,57 MB / 27,859,810 B, SHA-256 `EE5E5F393C688496AF539E06D6100D9D2D4205DEC5D46DF31E78C4B191FC73DA`) — dùng để so sánh công bằng `debug` với `before-debug.apk` cho 7 tiêu chí runtime.
-  - `tools/output/demo-apks/after-release-r8.apk` (4,25 MB / 4,458,835 B, SHA-256 `0763C49BBBB9DE424D971C90FF1E592EAD8A47049A2F186D117009680F08A398`) — dùng riêng cho tiêu chí chốt **T22 (Build → Analyze APK)** đối chiếu với `after-debug.apk` trên cùng mã nguồn.
+  - `tools/output/demo-apks/after-release-r8.apk` (4,25 MB / 4,458,835 B, SHA-256 `E8898C9A2F6BD262E01ED8CDAED287D3FC3C691408FD117C27A26E83261F4B34`, đã smoke test PASS trên `Live 4` tại `6e33d77`) — dùng riêng cho tiêu chí chốt **T22 (Build → Analyze APK)** đối chiếu với `after-debug.apk` trên cùng mã nguồn.
 
 **Lệnh chuyển đổi giữa 2 bản (lưu ý nâng/hạ phiên bản Room DB `v2 ↔ v3`):**
 ```powershell

@@ -50,3 +50,13 @@ Lưu phương pháp, quyết định tối ưu hoặc không tối ưu, chi phí
   - `app/proguard-rules.pro` cấu hình `-renamesourcefileattribute SourceFile`, cắt lệnh `Timber.v/d/i` & `android.util.Log.v/d/i` khỏi Release DEX (`-assumenosideeffects`), giữ rule tối thiểu cho `kotlinx.serialization`, Retrofit và Socket.IO.
   - Kết quả thực tế trên cùng commit: `after-debug.apk` **26,57 MB** (`27,859,810 B`) → `after-release-r8.apk` **4,25 MB** (`4,458,835 B`, **giảm 84,0%**), tạo `mapping.txt` 65,1 MB; `ReleaseHardeningConfigTest`, `:app:lintDebug`, `:app:lintVitalRelease`, `:app:assembleRelease` đều PASS.
   - Lưu ý phương pháp đo: mọi số đo hiệu năng runtime (frame/RAM/mạng) vẫn so `debug` với `debug`; bản `after-release-r8.apk` chỉ dùng để đối chiếu dung lượng APK, làm rối `classes.dex` và cắt log trên cùng mã nguồn bằng **Build → Analyze APK**.
+
+### Đã kiểm chứng sau T24, T19 & T27 (`6e33d77`)
+
+- **T24 — Smoke test Release R8 & lỗi R8 full mode với `Result<T>` (PR #33):**
+  - Chạy thực tế `after-release-r8.apk` trên `Live 4` phát hiện R8 full mode xóa generic `Signature` của `android.kma.myquizzapp.core.common.result.Result`, gây crash `IllegalStateException: Result phải có generic` trong `ResultCallAdapterFactory`.
+  - Bổ sung `-keep,allowobfuscation,allowshrinking interface android.kma.myquizzapp.core.common.result.Result` (vẫn cho phép làm rối tên và thu gọn thành viên, giữ nguyên APK **4,25 MB** / `4,458,835 B`, SHA-256 `E8898C9A...`). Smoke test sau sửa: không `DEBUGGABLE`/`ALLOW_BACKUP`, qua đủ 4 tab, giải mã Keystore cookie mượt, chặn `/admin/users`, `0` dòng log debug/lỗi/nhạy cảm.
+- **T19 — Startup & ART Baseline Profile (`baseline.prof` 5,4 KB tích hợp):**
+  - Đo kiểm soát N=5 trên cùng `after-release-r8.apk` (`Live 4`, Android 11): `verify` (không AOT) median **`318 ms`** (`305–323 ms`) → `speed-profile` (`baseline.prof` AOT) median **`237 ms`** (`226–245 ms`, **giảm 25,5%**, không chồng lấn khoảng); Hot relaunch median **`86 ms`**. Custom Macrobenchmark profile generation bị BLOCKED trên máy Android 11 chưa root (yêu cầu API 33+).
+- **T27 — Pin & ổn định RAM 15 phút không cắm sạc (ADB Wi-Fi):**
+  - Phiên `900,9 s` (42 swipe, độ sáng khóa tay `39`, `status = 3` xác minh đầu/giữa/cuối phiên trên `after-release-r8.apk`): pin `70% → 69%` (`-40,18 mAh`), nhiệt độ `33,2°C → 32,0°C`, `TOTAL PSS 91,609 → 139,485 KB`, `Activities: 1`, `ViewRootImpl: 1` (không rò Activity, lưu ý khác loại build/độ sáng với T01 và độ phân giải bước nhảy fuel-gauge ~40 mAh).
