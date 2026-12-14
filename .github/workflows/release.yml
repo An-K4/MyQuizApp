@@ -1,4 +1,4 @@
-name: Build Android Debug Release
+name: Build Android Release
 
 on:
   push:
@@ -9,11 +9,14 @@ on:
 permissions:
   contents: write
 
-# Release `latest-debug` được dùng lại cho mọi lần build, nên không cho 2 lần chạy song song
+# Release `latest` được dùng lại cho mọi lần build, nên không cho 2 lần chạy song song
 # tranh nhau xoá asset / dời tag.
 concurrency:
-  group: release-debug
+  group: release-android
   cancel-in-progress: false
+
+env:
+  BUNDLETOOL_VERSION: "1.18.3"
 
 jobs:
   build:
@@ -31,49 +34,100 @@ jobs:
 
       - run: chmod +x gradlew
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
-
-      - name: Prepare release assets
+      # Giải mã release keystore tạm vào $RUNNER_TEMP (ngoài cây Git) để ký bản release cố định.
+      # Fail-closed nếu thiếu secret: không tự fallback về unsigned hay debug keystore ngẫu nhiên.
+      - name: Decode release keystore
+        env:
+          MYQUIZZ_STORE_BASE64: ${{ secrets.MYQUIZZ_STORE_BASE64 }}
+          MYQUIZZ_STORE_PASSWORD: ${{ secrets.MYQUIZZ_STORE_PASSWORD }}
+          MYQUIZZ_KEY_ALIAS: ${{ secrets.MYQUIZZ_KEY_ALIAS }}
+          MYQUIZZ_KEY_PASSWORD: ${{ secrets.MYQUIZZ_KEY_PASSWORD }}
         run: |
-          mb() { awk -v b="$1" 'BEGIN { printf "%.1f MB", b / 1048576 }'; }
+          if [ -z "$MYQUIZZ_STORE_BASE64" ] || [ -z "$MYQUIZZ_STORE_PASSWORD" ] || [ -z "$MYQUIZZ_KEY_ALIAS" ] || [ -z "$MYQUIZZ_KEY_PASSWORD" ]; then
+            echo "::error::Missing required release signing secret(s): MYQUIZZ_STORE_BASE64, MYQUIZZ_STORE_PASSWORD, MYQUIZZ_KEY_ALIAS, MYQUIZZ_KEY_PASSWORD"
+            exit 1
+          fi
+          printf '%s' "$MYQUIZZ_STORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/myquizz-release.jks"
+          chmod 600 "$RUNNER_TEMP/myquizz-release.jks"
+          echo "MYQUIZZ_STORE_FILE=$RUNNER_TEMP/myquizz-release.jks" >> "$GITHUB_ENV"
 
-          cp app/build/outputs/apk/debug/app-debug.apk myquizapp-debug.apk
-          apk=$(stat -c %s myquizapp-debug.apk)
+      - name: Build signed release bundle + universal APK
+        env:
+          MYQUIZZ_STORE_PASSWORD: ${{ secrets.MYQUIZZ_STORE_PASSWORD }}
+          MYQUIZZ_KEY_ALIAS: ${{ secrets.MYQUIZZ_KEY_ALIAS }}
+          MYQUIZZ_KEY_PASSWORD: ${{ secrets.MYQUIZZ_KEY_PASSWORD }}
+        run: ./gradlew :app:bundleRelease :app:packageReleaseUniversalApk
+
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/myquizz-release.jks"
+
+      # Ước tính dung lượng tải thực tế từ Google Play: split APKs cho một thiết bị, nén tải về.
+      - name: Estimate Play download size & prepare release notes
+        run: |
+          curl -fsSL -o bundletool.jar \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
+          java -jar bundletool.jar build-apks \
+            --bundle=app/build/outputs/bundle/release/app-release.aab \
+            --output=app.apks
+          echo '{"supportedAbis":["arm64-v8a"],"supportedLocales":["vi-VN"],"screenDensity":480,"sdkVersion":34}' > device.json
+          java -jar bundletool.jar get-size total --apks=app.apks --device-spec=device.json > size_device.csv
+          java -jar bundletool.jar get-size total --apks=app.apks > size_total.csv
+
+          mb() { awk -v b="$1" 'BEGIN { printf "%.2f MB", b / 1048576 }'; }
+          device=$(sed -n 2p size_device.csv | cut -d, -f2)
+          min=$(sed -n 2p size_total.csv | cut -d, -f1)
+          max=$(sed -n 2p size_total.csv | cut -d, -f2)
+          apk_path="app/build/outputs/apk_from_bundle/release/app-release-universal.apk"
+          aab_path="app/build/outputs/bundle/release/app-release.aab"
+          apk=$(stat -c %s "$apk_path")
+          aab=$(stat -c %s "$aab_path")
+          apk_sha256=$(sha256sum "$apk_path" | awk '{print toupper($1)}')
 
           cat > release_notes.md <<EOF
           Commit: \`${GITHUB_SHA::7}\`
 
-          Bản **debug** build tự động từ nhánh \`main\`, dùng để cài thử.
+          Bản **release** đã bật R8 minify & resource shrinking, ký bằng release keystore cố định (cài đè giữa các lần build không xung đột chữ ký).
+
+          ### Dung lượng tải về từ Google Play (ước tính bằng bundletool ${BUNDLETOOL_VERSION})
+
+          | | Dung lượng |
+          |---|---|
+          | **Máy arm64, xxhdpi, tiếng Việt** | **$(mb "$device")** |
+          | Khoảng dao động theo mọi cấu hình máy | $(mb "$min") – $(mb "$max") |
+
+          ### File trong bản build này
 
           | File | Dung lượng | Ghi chú |
           |---|---|---|
-          | \`myquizapp-debug.apk\` | $(mb "$apk") | Chưa tối ưu (không minify), ký bằng debug keystore của runner. |
+          | \`myquizapp-release.apk\` | $(mb "$apk") | Bản universal release (R8) để cài trực tiếp, chứa mọi density/ngôn ngữ nên **nặng hơn bản Play**. |
+          | \`.aab\` (không đính kèm) | $(mb "$aab") | File upload lên Google Play |
 
-          > Mỗi lần build, debug keystore được tạo lại trên runner mới, nên khi cài đè lên bản build trước có thể bị báo xung đột chữ ký. Nếu gặp lỗi này hãy gỡ app cũ rồi cài lại.
+          - SHA-256 (\`myquizapp-release.apk\`): \`${apk_sha256}\`
           EOF
           cat release_notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      # Release `latest-debug` được dùng lại, nên xoá asset của các lần build cũ.
+          mv "$apk_path" myquizapp-release.apk
+
+      # Release `latest` được dùng lại, nên xoá asset của các lần build cũ.
       - name: Remove stale release assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for asset in $(gh release view latest-debug --json assets -q '.assets[].name' 2>/dev/null); do
-            gh release delete-asset latest-debug "$asset" -y
+          for asset in $(gh release view latest --json assets -q '.assets[].name' 2>/dev/null); do
+            gh release delete-asset latest "$asset" -y
           done
 
-      # Source zip/tar.gz của release được sinh từ tag, nên dời tag `latest-debug`
+      # Source zip/tar.gz của release được sinh từ tag, nên dời tag `latest`
       # sang commit vừa build (action-gh-release không bao giờ dời tag đã tồn tại).
-      - name: Move latest-debug tag to current commit
+      - name: Move latest tag to current commit
         run: |
-          git tag -f latest-debug "$GITHUB_SHA"
-          git push -f origin latest-debug
+          git tag -f latest "$GITHUB_SHA"
+          git push -f origin latest
 
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest-debug
-          name: MyQuizApp Latest Debug Build
+          tag_name: latest
+          name: MyQuizApp Latest Release
           body_path: release_notes.md
-          prerelease: true
-          files: myquizapp-debug.apk
+          files: myquizapp-release.apk
