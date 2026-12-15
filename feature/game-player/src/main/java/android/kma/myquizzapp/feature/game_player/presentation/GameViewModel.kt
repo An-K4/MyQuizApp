@@ -611,7 +611,7 @@ class GameViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            val result = session.submit(answer)
+            val result = session.submit(answer, question.index)
             val current = _uiState.value
             // Late ACK/error must not modify a newer question or regress results/locked.
             if (current.question?.id != question.id || current.question?.index != question.index ||

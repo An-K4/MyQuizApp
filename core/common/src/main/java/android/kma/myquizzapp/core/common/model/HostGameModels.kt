@@ -24,13 +24,13 @@ package android.kma.myquizzapp.core.common.model
  * [UNKNOWN] tồn tại để backend thêm phase mới không làm sập màn hình đang chạy —
  * cùng triết lý với việc giữ `status` của người chơi ở dạng String.
  */
-enum class GamePhase {
-    COUNTDOWN,
-    QUESTION_ACTIVE,
-    QUESTION_LOCKED,
-    SHOWING_RESULTS,
-    FINISHED,
-    UNKNOWN;
+enum class GamePhase(val wireValue: String?) {
+    COUNTDOWN("countdown"),
+    QUESTION_ACTIVE("question_active"),
+    QUESTION_LOCKED("question_locked"),
+    SHOWING_RESULTS("showing_results"),
+    FINISHED("finished"),
+    UNKNOWN(null);
 
     companion object {
         fun fromRaw(raw: String?): GamePhase = when (raw) {

@@ -109,7 +109,10 @@ private class FakeHostLobbySocketRepository : HostGameSocketRepository {
     override suspend fun joinLobby() = Unit
     override suspend fun disconnect() = Unit
     override suspend fun startGame() = Unit
-    override suspend fun nextQuestion() = Unit
+    override suspend fun nextQuestion(
+        index: Int,
+        phase: android.kma.myquizzapp.core.common.model.GamePhase
+    ) = Unit
     override suspend fun pauseGame() = Unit
     override suspend fun resumeGame() = Unit
     override suspend fun endGame() = Unit

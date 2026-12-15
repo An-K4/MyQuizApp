@@ -42,9 +42,9 @@ class GameSocketClientLifecycleTest {
 
         override fun connected(): Boolean = isConnected
 
-        override fun emit(event: String, payload: JSONObject?) = Unit
+        override fun emit(event: String, payloadJson: String?) = Unit
 
-        override fun emitWithAck(event: String, args: Array<Any>, ack: Ack) {
+        override fun emitWithAck(event: String, payloadJson: String, ack: Ack) {
             ackResponder?.invoke(event, ack)
         }
     }

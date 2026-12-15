@@ -1276,6 +1276,7 @@ private class FakeHostGameSocketRepository : HostGameSocketRepository {
     val tokens = mutableListOf<String>()
     var joinCalls = 0
     var nextCalls = 0
+    val nextArgs = mutableListOf<Pair<Int, GamePhase>>()
     var pauseCalls = 0
     var resumeCalls = 0
     var endCalls = 0
@@ -1298,8 +1299,9 @@ private class FakeHostGameSocketRepository : HostGameSocketRepository {
     }
 
     override suspend fun startGame() = Unit
-    override suspend fun nextQuestion() {
+    override suspend fun nextQuestion(index: Int, phase: GamePhase) {
         nextCalls++
+        nextArgs += index to phase
     }
 
     override suspend fun pauseGame() {

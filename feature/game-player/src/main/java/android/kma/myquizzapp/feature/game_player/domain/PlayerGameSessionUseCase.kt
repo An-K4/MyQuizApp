@@ -19,7 +19,8 @@ class PlayerGameSessionUseCase @Inject constructor(
         repository.sync()
     }
 
-    suspend fun submit(answer: PlayerAnswer) = repository.submitAnswer(answer)
+    suspend fun submit(answer: PlayerAnswer, questionIndex: Int) =
+        repository.submitAnswer(answer, questionIndex)
     suspend fun requestNext() = repository.requestNextQuestion()
     fun saveResult(
         gameId: Long,

@@ -129,7 +129,7 @@ private class FakePlayerLobbySocketRepository : PlayerGameSocketRepository {
         leaveActions += "leave"
     }
 
-    override suspend fun submitAnswer(answer: PlayerAnswer): Result<AnswerAck> = error("Not used")
+    override suspend fun submitAnswer(answer: PlayerAnswer, questionIndex: Int): Result<AnswerAck> = error("Not used")
     override suspend fun requestNextQuestion() = Unit
     override suspend fun sync() = Unit
 }

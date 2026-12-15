@@ -703,8 +703,9 @@ class HostGameViewModel @Inject constructor(
     }
 
     private fun advanceQuestion() {
-        if (!_uiState.value.canAdvance) return
-        sendCommand { socketRepository.nextQuestion() }
+        val state = _uiState.value
+        if (!state.canAdvance) return
+        sendCommand { socketRepository.nextQuestion(state.index, state.phase) }
     }
 
     private fun pauseOrResume() {

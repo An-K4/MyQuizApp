@@ -69,7 +69,9 @@ class SecurityRefreshTest {
 
 private class RefreshTestCookies : CookieStore {
     var clears = 0
-    override suspend fun loadForHost(host: String) = emptyList<StoredCookie>()
+    override suspend fun loadForHost(host: String) = listOf(
+        StoredCookie("refreshToken", "refresh-fixture", host, "/", Long.MAX_VALUE, secure = false, httpOnly = true)
+    )
     override suspend fun saveAll(host: String, cookies: List<StoredCookie>) = Unit
     override suspend fun clear() {
         clears++

@@ -144,7 +144,6 @@ data class HostGameUiState(
         get() = isManualAdvanceVisible && isOnline && !isSendingCommand && !isPaused &&
                 (
                         phase == GamePhase.QUESTION_ACTIVE ||
-                                phase == GamePhase.QUESTION_LOCKED ||
                                 phase == GamePhase.SHOWING_RESULTS
                         )
 

@@ -3,6 +3,7 @@ package android.kma.myquizzapp.core.common.repository
 import android.kma.myquizzapp.core.common.model.ConfigUpdateAck
 import android.kma.myquizzapp.core.common.model.GameConfigKey
 import android.kma.myquizzapp.core.common.model.GameConfigValue
+import android.kma.myquizzapp.core.common.model.GamePhase
 import android.kma.myquizzapp.core.common.result.Result
 
 /**
@@ -52,7 +53,7 @@ interface HostGameSocketRepository : GameSocketRepository {
     suspend fun startGame()
 
     /** `game:next` — chuyển câu tiếp theo (chỉ mode host-paced). */
-    suspend fun nextQuestion()
+    suspend fun nextQuestion(index: Int, phase: GamePhase)
 
     /** `game:pause` — tạm dừng trận đang chạy. */
     suspend fun pauseGame()

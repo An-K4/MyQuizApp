@@ -4,8 +4,11 @@ import android.kma.myquizzapp.core.common.cookie.StoredCookie
 import okhttp3.Cookie
 import okhttp3.Interceptor
 import okhttp3.Response
+import timber.log.Timber
 import java.io.IOException
 import javax.inject.Inject
+
+internal object AutoStampedEpoch
 
 /** Stamps the original call once; retry and redirect requests retain the tag. */
 class CredentialStampInterceptor @Inject constructor(
@@ -13,11 +16,17 @@ class CredentialStampInterceptor @Inject constructor(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        val stamp = request.tag(CredentialEpoch::class.java) ?: lifecycle.current()
+        val explicitEpoch = request.tag(CredentialEpoch::class.java)
+        val stamp = explicitEpoch ?: lifecycle.current()
         val version = request.tag(RefreshVersion::class.java) ?: lifecycle.refreshVersion(stamp)
             ?: throw IOException("Credential lifetime retired")
-        return chain.proceed(request.newBuilder().tag(CredentialEpoch::class.java, stamp)
-            .tag(RefreshVersion::class.java, version).build())
+        val builder = request.newBuilder()
+            .tag(CredentialEpoch::class.java, stamp)
+            .tag(RefreshVersion::class.java, version)
+        if (explicitEpoch == null && request.tag(AutoStampedEpoch::class.java) == null) {
+            builder.tag(AutoStampedEpoch::class.java, AutoStampedEpoch)
+        }
+        return chain.proceed(builder.build())
     }
 }
 
@@ -36,9 +45,23 @@ class CredentialCookieInterceptor @Inject constructor(
         val path = original.url.encodedPath
         val authOperation = path.endsWith("/auth/login") || path.endsWith("/auth/register") ||
             path.endsWith("/auth/google/one-tap") || path.endsWith("/auth/logout")
-        val stored = lifecycle.load(epoch, original.url.host, allowPending = authOperation)
-            ?: throw IOException("Credential lifetime unavailable")
-        val cookies = stored.map { it.toCookie() }
+        var effectiveEpoch = epoch
+        var stored = lifecycle.load(effectiveEpoch, original.url.host, allowPending = authOperation)
+        if (stored == null && original.tag(AutoStampedEpoch::class.java) != null && !authOperation) {
+            val latestEpoch = lifecycle.current()
+            val latestStored = lifecycle.load(latestEpoch, original.url.host, allowPending = false)
+            // Only rebind an auto-stamped request when the latest lifetime is a confirmed empty guest
+            // (never when storage is blocked or an authenticated login/session exists).
+            if (latestStored != null && latestStored.isEmpty()) {
+                effectiveEpoch = latestEpoch
+                stored = latestStored
+            }
+        }
+        val availableCookies = stored ?: run {
+            Timber.w("CredentialCookieInterceptor: abort before send (reason=load_unavailable, authOp=%b)", authOperation)
+            throw IOException("Credential lifetime unavailable")
+        }
+        val cookies = availableCookies.map { it.toCookie() }
             .filter { it.expiresAt > System.currentTimeMillis() && it.matches(original.url) }
             .sortedByDescending { it.path.length }
         val request = original.newBuilder().removeHeader("Cookie").apply {
@@ -46,7 +69,21 @@ class CredentialCookieInterceptor @Inject constructor(
         }.build()
         val response = chain.proceed(request)
         val received = Cookie.parseAll(request.url, response.headers).map { it.toStoredCookie() }
-        if (!lifecycle.save(epoch, request.url.host, received)) {
+        if (received.isNotEmpty()) {
+            if (!lifecycle.save(effectiveEpoch, request.url.host, received)) {
+                Timber.w(
+                    "CredentialCookieInterceptor: abort after response (reason=save_retired, httpCode=%d, setCookieCount=%d)",
+                    response.code,
+                    received.size
+                )
+                response.close()
+                throw IOException("Credential lifetime retired")
+            }
+        } else if (cookies.isNotEmpty() && !lifecycle.isCurrent(effectiveEpoch)) {
+            Timber.w(
+                "CredentialCookieInterceptor: abort after response (reason=auth_session_retired, httpCode=%d)",
+                response.code
+            )
             response.close()
             throw IOException("Credential lifetime retired")
         }

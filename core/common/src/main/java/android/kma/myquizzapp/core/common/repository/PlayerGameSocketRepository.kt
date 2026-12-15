@@ -14,7 +14,7 @@ interface PlayerGameSocketRepository : GameSocketRepository {
      * core:network. Timeout không chứng minh server chưa ghi đáp án, vì vậy caller
      * phải giữ input khóa rồi `sync()` thay vì tự gửi lại.
      */
-    suspend fun submitAnswer(answer: PlayerAnswer): Result<AnswerAck>
+    suspend fun submitAnswer(answer: PlayerAnswer, questionIndex: Int): Result<AnswerAck>
 
     /** `question:next` — self-paced, ngoài phạm vi N22–N23. */
     suspend fun requestNextQuestion()
