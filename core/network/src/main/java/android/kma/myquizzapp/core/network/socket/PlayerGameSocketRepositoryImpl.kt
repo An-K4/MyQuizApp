@@ -4,8 +4,10 @@ import android.kma.myquizzapp.core.common.model.GameEvent
 import android.kma.myquizzapp.core.common.model.PlayerAnswer
 import android.kma.myquizzapp.core.common.repository.PlayerGameSocketRepository
 import kotlinx.coroutines.flow.Flow
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -21,16 +23,19 @@ class PlayerGameSocketRepositoryImpl @Inject constructor(
     override suspend fun requestNextQuestion() = client.emit(GameSocketEvents.QUESTION_NEXT)
     override suspend fun sync() = client.emit(GameSocketEvents.PLAYER_SYNC)
 
-    override suspend fun submitAnswer(answer: PlayerAnswer) = ackMapper.toAnswerAck(
-        client.emitWithAck(
+    override suspend fun submitAnswer(answer: PlayerAnswer, questionIndex: Int) = ackMapper.toAnswerAck(
+        client.emitJsonWithAck(
             event = GameSocketEvents.QUESTION_ANSWER,
-            payload = JSONObject().put("answer", answer.toWireValue())
+            payloadJson = buildJsonObject {
+                put("answer", answer.toWireJsonElement())
+                put("index", JsonPrimitive(questionIndex))
+            }.toString()
         )
     )
 
-    private fun PlayerAnswer.toWireValue(): Any = when (this) {
-        is PlayerAnswer.SingleChoice -> optionId
-        is PlayerAnswer.MultipleSelect -> JSONArray(optionIds)
-        is PlayerAnswer.Text -> value
+    private fun PlayerAnswer.toWireJsonElement(): JsonElement = when (this) {
+        is PlayerAnswer.SingleChoice -> JsonPrimitive(optionId)
+        is PlayerAnswer.MultipleSelect -> JsonArray(optionIds.map(::JsonPrimitive))
+        is PlayerAnswer.Text -> JsonPrimitive(value)
     }
 }

@@ -1919,6 +1919,7 @@ private class FakePlayerGameSocketRepository : PlayerGameSocketRepository {
     var disconnectCalls = 0
     var nextCalls = 0
     val answers = mutableListOf<PlayerAnswer>()
+    val answerIndices = mutableListOf<Int>()
     var submitResult: Result<AnswerAck> = Result.Success(AnswerAck(accepted = true))
     var submitGate: CompletableDeferred<Result<AnswerAck>>? = null
 
@@ -1948,8 +1949,9 @@ private class FakePlayerGameSocketRepository : PlayerGameSocketRepository {
         syncCalls++
     }
 
-    override suspend fun submitAnswer(answer: PlayerAnswer): Result<AnswerAck> {
+    override suspend fun submitAnswer(answer: PlayerAnswer, questionIndex: Int): Result<AnswerAck> {
         answers += answer
+        answerIndices += questionIndex
         return submitGate?.await() ?: submitResult
     }
 }

@@ -4,12 +4,15 @@ import android.kma.myquizzapp.core.common.model.ConfigUpdateAck
 import android.kma.myquizzapp.core.common.model.GameConfigKey
 import android.kma.myquizzapp.core.common.model.GameConfigValue
 import android.kma.myquizzapp.core.common.model.GameEvent
+import android.kma.myquizzapp.core.common.model.GamePhase
 import android.kma.myquizzapp.core.common.repository.HostGameSocketRepository
 import android.kma.myquizzapp.core.common.result.Result
 import android.kma.myquizzapp.core.network.dto.toWireJsonObject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonObject
-import org.json.JSONObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -45,18 +48,27 @@ class HostGameSocketRepositoryImpl @Inject constructor(
         // (`toWireJsonObject`), không viết lại ở đây — hai đường phải luôn đồng bộ.
         val body = JsonObject(mapOf(KEY_CONFIG to patch.toWireJsonObject()))
 
-        // socket.io-client Java chỉ nhận org.json, còn ta dỡng payload bằng
-        // kotlinx.serialization → bắt buộc đi qua chuỗi JSON trung gian.
-        val ack = client.emitWithAck(
+        val ack = client.emitJsonWithAck(
             event = GameSocketEvents.LOBBY_CONFIG_UPDATE,
-            payload = JSONObject(body.toString())
+            payloadJson = body.toString()
         )
         return ackMapper.toConfigUpdateAck(ack)
     }
 
     override suspend fun startGame() = client.emit(GameSocketEvents.GAME_START)
 
-    override suspend fun nextQuestion() = client.emit(GameSocketEvents.GAME_NEXT)
+    override suspend fun nextQuestion(index: Int, phase: GamePhase) {
+        val phaseWire = phase.wireValue
+        if (phase != GamePhase.QUESTION_ACTIVE && phase != GamePhase.SHOWING_RESULTS || phaseWire == null) {
+            Timber.w("Bỏ qua game:next với phase không hợp lệ: %s", phase)
+            return
+        }
+        val payloadJson = buildJsonObject {
+            put("index", JsonPrimitive(index))
+            put("phase", JsonPrimitive(phaseWire))
+        }.toString()
+        client.emitJson(GameSocketEvents.GAME_NEXT, payloadJson)
+    }
 
     override suspend fun pauseGame() = client.emit(GameSocketEvents.GAME_PAUSE)
 

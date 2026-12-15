@@ -53,6 +53,7 @@ class N44CookieRaceReproductionTest {
         }
         val lifecycle = CredentialLifecycle(store)
         val oldEpoch = lifecycle.current()
+        lifecycle.save(oldEpoch, host, listOf(refreshCookie(host)))
         val authenticator = TokenAuthenticator(Lazy { auth }, lifecycle)
         val response =
             Response.Builder().request(Request.Builder().url("https://$host/v1/users/me").tag(CredentialEpoch::class.java, oldEpoch).build())
@@ -81,8 +82,11 @@ class N44CookieRaceReproductionTest {
         val started = CountDownLatch(1)
         val release = CountDownLatch(1)
         val secondStarted = CountDownLatch(1)
-        val lifecycle = CredentialLifecycle(RaceCookieStore())
+        val store = RaceCookieStore()
+        val lifecycle = CredentialLifecycle(store)
         val epoch = lifecycle.current()
+        val refreshHost = "api.example.test"
+        lifecycle.save(epoch, refreshHost, listOf(refreshCookie(refreshHost)))
         val version = checkNotNull(lifecycle.refreshVersion(epoch))
         val auth = RaceAuth {
             started.countDown()
@@ -181,6 +185,9 @@ private class RaceCookieStore : CookieStore {
 
 private fun fixtureCookie(host: String, value: String) =
     StoredCookie("session", value, host, "/", Long.MAX_VALUE, false, true)
+
+private fun refreshCookie(host: String) =
+    StoredCookie("refreshToken", "refresh-fixture", host, "/", Long.MAX_VALUE, false, true)
 
 private class RaceAuth(private val action: suspend () -> Result<Unit>) : AuthApiService {
     val calls = java.util.concurrent.atomic.AtomicInteger()

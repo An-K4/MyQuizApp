@@ -4,6 +4,7 @@ import android.kma.myquizzapp.core.common.cookie.CredentialStorageException
 import android.kma.myquizzapp.core.common.error.AppError
 import android.kma.myquizzapp.core.common.result.PageInfo
 import android.kma.myquizzapp.core.common.result.Result
+import android.kma.myquizzapp.core.network.cookie.RefreshErrorException
 import android.kma.myquizzapp.core.network.dto.ApiEnvelope
 import kotlinx.serialization.json.Json
 import okhttp3.Request
@@ -13,6 +14,7 @@ import retrofit2.CallAdapter
 import retrofit2.Callback
 import retrofit2.Response
 import retrofit2.Retrofit
+import timber.log.Timber
 import java.io.IOException
 import java.lang.reflect.ParameterizedType
 import java.lang.reflect.Type
@@ -116,7 +118,21 @@ private class ResultCall<T>(
 
     private fun Throwable.toAppError(): AppError = when (this) {
         is CredentialStorageException -> AppError.LocalStorage
-        is IOException -> AppError.Network         // mất mạng, DNS, timeout
+        is RefreshErrorException -> {
+            Timber.w("ResultCall: preserving refresh error (%s)", appError.javaClass.simpleName)
+            appError
+        }
+        is IOException -> {
+            // Log only class name and fixed internal sentinel tags (never raw URL/headers/secrets).
+            val reason = when (message) {
+                "Credential lifetime retired" -> "credential_retired"
+                "Credential lifetime unavailable" -> "credential_unavailable"
+                "Session refresh temporarily unavailable" -> "refresh_unavailable"
+                else -> "transport_io"
+            }
+            Timber.w("ResultCall: IOException mapped to AppError.Network (type=%s, reason=%s)", javaClass.simpleName, reason)
+            AppError.Network         // mất mạng, DNS, timeout
+        }
         else -> AppError.Unknown(this)
     }
 

@@ -110,8 +110,17 @@ fun AppNavGraph(
         }
     }
 
+    // Wait until NavHost has settled past Splash so SplashScreen.onNavigateToHome()
+    // cannot pop the deep-link destination off the back stack.
+    val isOnSplash = currentDestination?.hasRoute(Route.Splash::class) == true
+    val readyForDeepLink = isReadyToConsumeDeepLink(
+        hasPendingDeepLink = initialDeepLink != null,
+        hasCurrentDestination = currentDestination != null,
+        isOnSplash = isOnSplash
+    )
     // Handle validated App Link navigation once per incoming intent.
-    LaunchedEffect(initialDeepLink) {
+    LaunchedEffect(initialDeepLink, readyForDeepLink) {
+        if (!readyForDeepLink) return@LaunchedEffect
         val deepLink = initialDeepLink ?: return@LaunchedEffect
         // Never hijack or kick a player out of an active live match/lobby via deep link.
         if (socketScreenOwnsConnectionUi && deepLink !is AppDeepLink.ResetPassword) {
@@ -300,3 +309,9 @@ private fun OfflineBanner() {
         )
     }
 }
+
+internal fun isReadyToConsumeDeepLink(
+    hasPendingDeepLink: Boolean,
+    hasCurrentDestination: Boolean,
+    isOnSplash: Boolean
+): Boolean = hasPendingDeepLink && hasCurrentDestination && !isOnSplash

@@ -64,14 +64,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.credentials.Credential
 import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import kotlinx.coroutines.launch
 import timber.log.Timber
@@ -101,9 +103,8 @@ fun LoginScreen(
 
                 val serverClientId =
                     "808588686055-l416uahi6qvb0o8n8q0h7mee85avutmc.apps.googleusercontent.com"
-                val googleIdOption = GetGoogleIdOption.Builder()
-                    .setFilterByAuthorizedAccounts(false)
-                    .setServerClientId(serverClientId)
+                // Explicit button uses GetSignInWithGoogleOption to avoid One Tap 24h cooldowns.
+                val googleIdOption = GetSignInWithGoogleOption.Builder(serverClientId)
                     .setNonce(hashedNonce)
                     .build()
 
@@ -113,23 +114,32 @@ fun LoginScreen(
 
                 val result = credentialManager.getCredential(context, request)
                 val credential = result.credential
+                val idToken = extractGoogleIdToken(credential)
 
-                if (credential is GoogleIdTokenCredential) {
-                    viewModel.onIntent(LoginIntent.GoogleTokenReceived(credential.idToken))
+                if (idToken != null) {
+                    viewModel.onIntent(LoginIntent.GoogleTokenReceived(idToken))
                 } else {
-                    Timber.e("Invalid credential type: ${credential::class.java.name}")
+                    Timber.w("Invalid credential type: %s", credential.type)
                     snackbarHostState.showSnackbar("Loại credential không hợp lệ")
                 }
             } catch (e: GetCredentialCancellationException) {
                 // User cancelled - silent fail
             } catch (e: NoCredentialException) {
-                Timber.e("NoCredentialException")
+                Timber.w(
+                    "Google Sign-In NoCredentialException (type=%s, diag=%s)",
+                    e.type,
+                    sanitizeCredentialDiag(e.errorMessage)
+                )
                 snackbarHostState.showSnackbar("Không tìm thấy tài khoản Google")
             } catch (e: GetCredentialException) {
-                Timber.e("GetCredentialException")
+                Timber.w(
+                    "Google Sign-In GetCredentialException (type=%s, diag=%s)",
+                    e.type,
+                    sanitizeCredentialDiag(e.errorMessage)
+                )
                 snackbarHostState.showSnackbar("Lỗi đăng nhập Google: ${e.message}")
             } catch (e: Exception) {
-                Timber.e("Unexpected exception in Google One Tap")
+                Timber.e("Unexpected exception in Google One Tap (%s)", e.javaClass.simpleName)
                 snackbarHostState.showSnackbar("Lỗi không xác định: ${e.message}")
             }
         }
@@ -156,6 +166,38 @@ fun LoginScreen(
         snackbarHostState = snackbarHostState,
         scrollState = rememberScrollState(),
     )
+}
+
+internal fun extractGoogleIdToken(credential: Credential): String? =
+    extractGoogleIdTokenValue(
+        type = credential.type,
+        directToken = (credential as? GoogleIdTokenCredential)?.idToken,
+        isCustomCredential = credential is CustomCredential,
+        parseCustomCredential = { GoogleIdTokenCredential.createFrom(credential.data).idToken }
+    )
+
+internal inline fun extractGoogleIdTokenValue(
+    type: String,
+    directToken: String?,
+    isCustomCredential: Boolean,
+    parseCustomCredential: () -> String
+): String? = when {
+    directToken != null -> directToken
+    isCustomCredential &&
+        (type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL ||
+            type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_SIWG_CREDENTIAL) ->
+        runCatching { parseCustomCredential() }.getOrNull()
+    else -> null
+}
+
+/** Keep Play Services diagnostic codes (e.g. [16], [28436]) while stripping emails/tokens. */
+internal fun sanitizeCredentialDiag(raw: CharSequence?): String {
+    val text = raw?.toString()?.trim().orEmpty()
+    if (text.isEmpty()) return "none"
+    val sanitized = text
+        .replace(Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}"), "<redacted-email>")
+        .replace(Regex("[A-Za-z0-9_-]{32,}"), "<redacted-token>")
+    return sanitized.take(160)
 }
 
 /** Stateless login UI; integration and transient UI state belong to LoginScreen. */

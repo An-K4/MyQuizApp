@@ -45,8 +45,8 @@ internal interface ManagedSocket {
     fun connect()
     fun disconnect()
     fun connected(): Boolean
-    fun emit(event: String, payload: JSONObject?)
-    fun emitWithAck(event: String, args: Array<Any>, ack: Ack)
+    fun emit(event: String, payloadJson: String?)
+    fun emitWithAck(event: String, payloadJson: String, ack: Ack)
 }
 
 internal interface SocketNetworkObserver {
@@ -73,12 +73,12 @@ private class SocketIoManagedSocket(private val delegate: Socket) : ManagedSocke
 
     override fun connected(): Boolean = delegate.connected()
 
-    override fun emit(event: String, payload: JSONObject?) {
-        if (payload == null) delegate.emit(event) else delegate.emit(event, payload)
+    override fun emit(event: String, payloadJson: String?) {
+        if (payloadJson == null) delegate.emit(event) else delegate.emit(event, JSONObject(payloadJson))
     }
 
-    override fun emitWithAck(event: String, args: Array<Any>, ack: Ack) {
-        delegate.emit(event, args, ack)
+    override fun emitWithAck(event: String, payloadJson: String, ack: Ack) {
+        delegate.emit(event, arrayOf<Any>(JSONObject(payloadJson)), ack)
     }
 }
 
@@ -251,12 +251,16 @@ class GameSocketClient internal constructor(
      * nhấn nút khi mạng vừa rụng là chuyện bình thường, không phải lỗi lập trình.
      */
     fun emit(event: String, payload: JSONObject? = null) {
+        emitJson(event, payload?.toString())
+    }
+
+    fun emitJson(event: String, payloadJson: String? = null) {
         val socket = socketRef.get()
         if (socket == null) {
             Timber.w("Bỏ qua emit %s: chưa có socket", event)
             return
         }
-        socket.emit(event, payload)
+        socket.emit(event, payloadJson)
     }
 
     /**
@@ -278,6 +282,16 @@ class GameSocketClient internal constructor(
         event: String,
         payload: JSONObject? = null,
         timeoutMs: Long = ACK_TIMEOUT_MS
+    ): SocketAckResult = emitJsonWithAck(
+        event = event,
+        payloadJson = payload?.toString() ?: "{}",
+        timeoutMs = timeoutMs
+    )
+
+    suspend fun emitJsonWithAck(
+        event: String,
+        payloadJson: String = "{}",
+        timeoutMs: Long = ACK_TIMEOUT_MS
     ): SocketAckResult {
         val socket = socketRef.get()
         if (socket == null) {
@@ -285,11 +299,9 @@ class GameSocketClient internal constructor(
             return SocketAckResult.NotConnected
         }
 
-        // socket.io-client Java nhận ack qua overload emit(event, args, Ack).
-        val args = arrayOf<Any>(payload ?: JSONObject())
         val result = withTimeoutOrNull(timeoutMs) {
             suspendCancellableCoroutine<SocketAckResult> { continuation ->
-                socket.emitWithAck(event, args, Ack { ackArgs ->
+                socket.emitWithAck(event, payloadJson, Ack { ackArgs ->
                     val raw = ackArgs?.firstOrNull()?.toString().orEmpty()
                     // Callback của socket.io chạy trên thread riêng: nếu coroutine đã
                     // bị hủy (rời màn hình) thì resume sẽ ném IllegalStateException.
