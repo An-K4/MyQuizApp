@@ -1,6 +1,7 @@
 package android.kma.myquizzapp.feature.auth.presentation.login
 
 import android.content.res.Configuration
+import android.os.SystemClock
 import android.kma.myquizzapp.core.common.util.hashSha256
 import android.kma.myquizzapp.core.ui.components.CustomClickableText
 import android.kma.myquizzapp.core.ui.components.QuizPrimaryButton
@@ -8,6 +9,7 @@ import android.kma.myquizzapp.core.ui.components.QuizSecondaryButton
 import android.kma.myquizzapp.core.ui.theme.FrontendColors
 import android.kma.myquizzapp.core.ui.theme.MyQuizAppTheme
 import android.kma.myquizzapp.feature.auth.R
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +54,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -75,6 +78,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import java.util.UUID
@@ -93,10 +98,25 @@ fun LoginScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
+    var showGoogleSlowHint by remember { mutableStateOf(false) }
+
+    LaunchedEffect(uiState.isGoogleLoading) {
+        if (uiState.isGoogleLoading) {
+            showGoogleSlowHint = false
+            delay(GOOGLE_SIGN_IN_SLOW_HINT_MS)
+            showGoogleSlowHint = true
+        } else {
+            showGoogleSlowHint = false
+        }
+    }
 
     // Google One Tap launcher (kept in UI layer - needs Context)
     fun launchGoogleOneTap() {
+        if (uiState.isBusy) return
+        viewModel.onIntent(LoginIntent.GoogleSignInStarted)
         scope.launch {
+            val startedAtMs = SystemClock.elapsedRealtime()
+            var tokenDispatched = false
             try {
                 val rawNonce = UUID.randomUUID().toString()
                 val hashedNonce = rawNonce.hashSha256()
@@ -117,19 +137,32 @@ fun LoginScreen(
                 val idToken = extractGoogleIdToken(credential)
 
                 if (idToken != null) {
+                    tokenDispatched = true
                     viewModel.onIntent(LoginIntent.GoogleTokenReceived(idToken))
                 } else {
                     Timber.w("Invalid credential type: %s", credential.type)
+                    viewModel.onIntent(LoginIntent.GoogleSignInEnded)
                     snackbarHostState.showSnackbar("Loại credential không hợp lệ")
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: GetCredentialCancellationException) {
-                // User cancelled - silent fail
+                val elapsedMs = SystemClock.elapsedRealtime() - startedAtMs
+                Timber.w(
+                    "Google Sign-In cancelled/timeout (elapsedMs=%d, type=%s, diag=%s)",
+                    elapsedMs,
+                    e.type,
+                    sanitizeCredentialDiag(e.errorMessage)
+                )
+                viewModel.onIntent(LoginIntent.GoogleSignInEnded)
+                snackbarHostState.showSnackbar(googleCancellationMessage(elapsedMs))
             } catch (e: NoCredentialException) {
                 Timber.w(
                     "Google Sign-In NoCredentialException (type=%s, diag=%s)",
                     e.type,
                     sanitizeCredentialDiag(e.errorMessage)
                 )
+                viewModel.onIntent(LoginIntent.GoogleSignInEnded)
                 snackbarHostState.showSnackbar("Không tìm thấy tài khoản Google")
             } catch (e: GetCredentialException) {
                 Timber.w(
@@ -137,10 +170,16 @@ fun LoginScreen(
                     e.type,
                     sanitizeCredentialDiag(e.errorMessage)
                 )
-                snackbarHostState.showSnackbar("Lỗi đăng nhập Google: ${e.message}")
+                viewModel.onIntent(LoginIntent.GoogleSignInEnded)
+                snackbarHostState.showSnackbar("Không thể đăng nhập Google. Vui lòng kiểm tra mạng và thử lại.")
             } catch (e: Exception) {
                 Timber.e("Unexpected exception in Google One Tap (%s)", e.javaClass.simpleName)
-                snackbarHostState.showSnackbar("Lỗi không xác định: ${e.message}")
+                viewModel.onIntent(LoginIntent.GoogleSignInEnded)
+                snackbarHostState.showSnackbar("Lỗi đăng nhập Google không xác định. Vui lòng thử lại.")
+            } finally {
+                if (!tokenDispatched) {
+                    viewModel.onIntent(LoginIntent.GoogleSignInEnded)
+                }
             }
         }
     }
@@ -165,8 +204,19 @@ fun LoginScreen(
         onGoToRegister = onGoToRegister,
         snackbarHostState = snackbarHostState,
         scrollState = rememberScrollState(),
+        showGoogleSlowHint = showGoogleSlowHint,
     )
 }
+
+internal const val GOOGLE_SIGN_IN_SLOW_HINT_MS = 6_000L
+internal const val GOOGLE_SIGN_IN_TIMEOUT_HINT_MS = 8_000L
+
+internal fun googleCancellationMessage(elapsedMs: Long): String =
+    if (elapsedMs >= GOOGLE_SIGN_IN_TIMEOUT_HINT_MS) {
+        "Kết nối Google quá thời gian hoặc mạng yếu. Vui lòng thử lại."
+    } else {
+        "Đăng nhập Google chưa hoàn tất (đã hủy hoặc mạng yếu). Vui lòng thử lại."
+    }
 
 internal fun extractGoogleIdToken(credential: Credential): String? =
     extractGoogleIdTokenValue(
@@ -211,12 +261,18 @@ fun LoginScreenContent(
     onGoToRegister: () -> Unit,
     snackbarHostState: SnackbarHostState,
     scrollState: ScrollState,
+    showGoogleSlowHint: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val isDark = scheme.background.luminance() < 0.5f
     val foreground = if (isDark) scheme.onBackground else FrontendColors.Foreground
     val muted = if (isDark) scheme.onSurfaceVariant else FrontendColors.MutedForeground
     val border = if (isDark) scheme.outlineVariant else FrontendColors.Border
+    val controlsEnabled = !uiState.isBusy
+    val contentAlpha by animateFloatAsState(
+        targetValue = if (uiState.isAuthSucceeded) 0.45f else 1f,
+        label = "loginSuccessDim"
+    )
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedTextColor = foreground,
         unfocusedTextColor = foreground,
@@ -245,6 +301,7 @@ fun LoginScreenContent(
         Column(
             modifier = Modifier.fillMaxSize()
                 .padding(padding)
+                .alpha(contentAlpha)
                 .imePadding()
                 .verticalScroll(scrollState)
                 .padding(horizontal = 20.dp)
@@ -275,7 +332,7 @@ fun LoginScreenContent(
                 supportingText = if (uiState.emailError != null) {
                     { Text(uiState.emailError) }
                 } else null,
-                enabled = !uiState.isLoading,
+                enabled = controlsEnabled,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Email,
                     imeAction = ImeAction.Next
@@ -296,14 +353,14 @@ fun LoginScreenContent(
                 supportingText = if (uiState.passwordError != null) {
                     { Text(uiState.passwordError) }
                 } else null,
-                enabled = !uiState.isLoading,
+                enabled = controlsEnabled,
                 visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Password,
                     imeAction = ImeAction.Done
                 ),
                 keyboardActions = KeyboardActions(onDone = {
-                    if (!uiState.isLoading) onIntent(LoginIntent.Submit)
+                    if (controlsEnabled) onIntent(LoginIntent.Submit)
                 }),
                 singleLine = true,
                 textStyle = inputStyle,
@@ -311,7 +368,7 @@ fun LoginScreenContent(
                 trailingIcon = {
                     IconButton(
                         onClick = { onPasswordVisibilityChange(!passwordVisible) },
-                        enabled = !uiState.isLoading,
+                        enabled = controlsEnabled,
                     ) {
                         Icon(
                             if (passwordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
@@ -325,7 +382,7 @@ fun LoginScreenContent(
             )
             TextButton(
                 onClick = { onIntent(LoginIntent.GoToForgotPassword) },
-                enabled = !uiState.isLoading,
+                enabled = controlsEnabled,
                 contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                 modifier = Modifier.align(Alignment.End),
             ) {
@@ -335,6 +392,7 @@ fun LoginScreenContent(
             QuizPrimaryButton(
                 text = "Đăng nhập",
                 onClick = { onIntent(LoginIntent.Submit) },
+                enabled = controlsEnabled,
                 loading = uiState.isLoading,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -342,7 +400,7 @@ fun LoginScreenContent(
             QuizSecondaryButton(
                 text = "Tiếp tục với tư cách Khách",
                 onClick = { onIntent(LoginIntent.PlayAsGuest) },
-                enabled = !uiState.isLoading,
+                enabled = controlsEnabled,
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(20.dp))
@@ -363,15 +421,29 @@ fun LoginScreenContent(
             }
             Spacer(Modifier.height(20.dp))
             QuizSecondaryButton(
-                text = "Google",
+                text = if (uiState.isGoogleLoading) "Đang kết nối Google..." else "Google",
                 onClick = onGoogleSignIn,
-                enabled = !uiState.isLoading,
+                enabled = controlsEnabled,
+                loading = uiState.isGoogleLoading,
                 modifier = Modifier.fillMaxWidth(),
                 contentColor = foreground,
-                leadingIcon = {
-                    Image(painterResource(R.drawable.ic_google), null, Modifier.size(20.dp))
+                leadingIcon = if (uiState.isGoogleLoading) {
+                    null
+                } else {
+                    { Image(painterResource(R.drawable.ic_google), null, Modifier.size(20.dp)) }
                 },
             )
+            if (showGoogleSlowHint) {
+                Text(
+                    text = "Mạng có vẻ chậm, đang chờ phản hồi từ Google...",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                )
+            }
             Spacer(Modifier.height(20.dp))
             CustomClickableText(
                 startText = "Chưa có tài khoản?",
@@ -379,7 +451,7 @@ fun LoginScreenContent(
                 clickableTextTag = "register",
                 onTextClicked = onGoToRegister,
                 textSize = 12.sp,
-                enabled = !uiState.isLoading,
+                enabled = controlsEnabled,
                 color = muted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),

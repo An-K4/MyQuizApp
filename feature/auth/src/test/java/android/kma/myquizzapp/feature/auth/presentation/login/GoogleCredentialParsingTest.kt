@@ -55,4 +55,21 @@ class GoogleCredentialParsingTest {
         assertFalse(cleaned.contains("user@example.com"))
         assertFalse(cleaned.contains("abcdefghijklmnopqrstuvwxyz0123456789"))
     }
+
+    @Test
+    fun `googleCancellationMessage distinguishes timeout from immediate cancellation`() {
+        val fastCancel = googleCancellationMessage(elapsedMs = 1_200L)
+        val timeoutCancel = googleCancellationMessage(elapsedMs = GOOGLE_SIGN_IN_TIMEOUT_HINT_MS)
+
+        assertTrue(fastCancel.contains("mạng yếu"))
+        assertTrue(timeoutCancel.contains("quá thời gian"))
+    }
+
+    @Test
+    fun `LoginUiState isBusy reflects loading googleLoading and authSucceeded flags`() {
+        assertFalse(LoginUiState().isBusy)
+        assertTrue(LoginUiState(isLoading = true).isBusy)
+        assertTrue(LoginUiState(isGoogleLoading = true).isBusy)
+        assertTrue(LoginUiState(isAuthSucceeded = true).isBusy)
+    }
 }

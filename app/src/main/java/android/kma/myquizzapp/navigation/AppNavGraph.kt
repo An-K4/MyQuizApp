@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -180,8 +181,12 @@ fun AppNavGraph(
 
     // App quay lại foreground: user có thể đã đổi avatar ở web trong lúc đó.
     // Lời gọi trùng lúc khởi động được refresh() tự bỏ qua.
+    // Không gọi khi đang ở AuthGraph để tránh đụng epoch khi picker bên ngoài (Google Sign-In) đóng lại.
+    val currentInAuthGraph by rememberUpdatedState(inAuthGraph)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        currentUserViewModel.refresh()
+        if (shouldRefreshSessionOnResume(inAuthGraph = currentInAuthGraph)) {
+            currentUserViewModel.refresh()
+        }
     }
 
     Scaffold(
@@ -315,3 +320,5 @@ internal fun isReadyToConsumeDeepLink(
     hasCurrentDestination: Boolean,
     isOnSplash: Boolean
 ): Boolean = hasPendingDeepLink && hasCurrentDestination && !isOnSplash
+
+internal fun shouldRefreshSessionOnResume(inAuthGraph: Boolean): Boolean = !inAuthGraph
