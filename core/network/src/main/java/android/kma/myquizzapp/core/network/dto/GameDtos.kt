@@ -17,6 +17,7 @@ import android.kma.myquizzapp.core.common.model.GameResults
 import android.kma.myquizzapp.core.common.model.GameReview
 import android.kma.myquizzapp.core.common.model.GameReviewItem
 import android.kma.myquizzapp.core.common.model.GameSession
+import android.kma.myquizzapp.core.common.model.GuestSessionRotation
 import android.kma.myquizzapp.core.common.model.IgnoredGameConfigField
 import android.kma.myquizzapp.core.common.model.IgnoredGameConfigReason
 import android.kma.myquizzapp.core.common.model.JoinRoomResult
@@ -310,16 +311,18 @@ data class JoinGameRequestDto(
 /**
  * Response của join (HTTP 201).
  *
- * `socketToken` nằm PHẲNG ngay trong `data`, không lồng như `hostToken.socketToken`.
+ * `socketToken` và `guestToken` nằm PHẲNG ngay trong `data`, không lồng như `hostToken.socketToken`.
  */
 @Serializable
 data class JoinGameResponseDto(
     val player: JoinedPlayerDto,
-    val socketToken: String
+    val socketToken: String,
+    val guestToken: String? = null
 ) {
     fun toDomain() = JoinRoomResult(
         player = player.toDomain(),
-        socketToken = socketToken
+        socketToken = socketToken,
+        guestToken = guestToken
     )
 }
 
@@ -328,15 +331,30 @@ data class JoinedPlayerDto(
     val id: Long,
     @SerialName("player_name") val playerName: String,
     @SerialName("player_avatar") val playerAvatar: String? = null,
-    val lives: Int? = null
+    val lives: Int? = null,
+    @SerialName("player_guest_id") val playerGuestId: String? = null
 ) {
     fun toDomain() = JoinedPlayer(
         id = id,
         playerName = playerName,
         playerAvatar = playerAvatar,
-        lives = lives
+        lives = lives,
+        playerGuestId = playerGuestId
     )
 }
+
+@Serializable
+data class GuestSessionRotateResponseDto(
+    val guestToken: String,
+    val expiresAt: String
+) {
+    fun toDomain() = GuestSessionRotation(guestToken = guestToken, expiresAt = expiresAt)
+}
+
+@Serializable
+data class GuestSessionRevokeResponseDto(
+    val revoked: Boolean
+)
 
 @Serializable
 data class GameResultsResponseDto(val results: GameResultsDto)

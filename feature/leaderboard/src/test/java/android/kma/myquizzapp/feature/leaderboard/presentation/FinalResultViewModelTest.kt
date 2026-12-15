@@ -254,16 +254,16 @@ private class FakeGameSessionRepository(
         role: android.kma.myquizzapp.core.common.model.GameHistoryRole,
         cursor: String?,
         limit: Int,
-        guestId: String?,
+        guestToken: String?,
         includeTotal: Boolean
     ): Result<List<android.kma.myquizzapp.core.common.model.GameHistoryItem>> = error("unused")
 
     override suspend fun getGameHistorySummary(
         gameId: Long,
-        guestId: String?
+        guestToken: String?
     ): Result<android.kma.myquizzapp.core.common.model.GameHistorySummary> = error("unused")
 
-    override suspend fun getGameHistoryAnswers(gameId: Long, guestId: String?): Result<GameReview> =
+    override suspend fun getGameHistoryAnswers(gameId: Long, guestToken: String?): Result<GameReview> =
         error("unused")
 
     override suspend fun getGameResults(gameId: Long): Result<GameResults> {
@@ -285,6 +285,7 @@ private class FakeGameSessionRepository(
     override suspend fun joinRoom(
         sessionCode: String,
         playerName: String?,
-        guestId: String?
+        guestId: String?,
+        guestToken: String?
     ): Result<JoinRoomResult> = error("unused")
 }

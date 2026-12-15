@@ -25,6 +25,7 @@ import android.kma.myquizzapp.domain.activity.ObserveActivitySessionUseCase
 import android.kma.myquizzapp.presentation.activity.ActivityIntent
 import android.kma.myquizzapp.presentation.activity.ActivityViewModel
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -143,12 +144,12 @@ class ActivityViewModelTest {
     }
 
     @Test
-    fun `guest without stored identity gets local empty state without request`() =
+    fun `guest without stored token gets local empty state without request`() =
         runTest(dispatcher) {
             val repository = FakeGameSessionRepository()
             val session = FakeSessionRepository(SessionState.Guest)
             val guestStore = mockk<GuestIdentityStore>()
-            coEvery { guestStore.getGuestIdOrNull() } returns null
+            coEvery { guestStore.getGuestTokenOrNull() } returns null
             val viewModel = ActivityViewModel(
                 LoadGameHistoryUseCase(repository, guestStore),
                 ObserveActivitySessionUseCase(session), networkMonitor
@@ -159,6 +160,29 @@ class ActivityViewModelTest {
             assertTrue(viewModel.uiState.value.played.hasLoaded)
             assertTrue(viewModel.uiState.value.played.items.isEmpty())
             assertTrue(repository.calls.isEmpty())
+        }
+
+    @Test
+    fun `expired guest token clears local session and returns empty history`() =
+        runTest(dispatcher) {
+            val repository = FakeGameSessionRepository()
+            repository.historyHandler = { _, _, _ ->
+                Result.Error(android.kma.myquizzapp.core.common.error.AppError.Api("GAME_AUTH_REQUIRED"))
+            }
+            val session = FakeSessionRepository(SessionState.Guest)
+            val guestStore = mockk<GuestIdentityStore>(relaxed = true)
+            coEvery { guestStore.getGuestTokenOrNull() } returns "expired-guest-token"
+            val viewModel = ActivityViewModel(
+                LoadGameHistoryUseCase(repository, guestStore),
+                ObserveActivitySessionUseCase(session), networkMonitor
+            )
+
+            runCurrent()
+
+            assertTrue(viewModel.uiState.value.played.hasLoaded)
+            assertTrue(viewModel.uiState.value.played.items.isEmpty())
+            assertEquals(null, viewModel.uiState.value.played.errorMessage)
+            coVerify(exactly = 1) { guestStore.clearGuestSession() }
         }
 
     @Test
@@ -191,7 +215,7 @@ class ActivityViewModelTest {
         val repository = FakeGameSessionRepository()
         val session = FakeSessionRepository(SessionState.LoggedIn(user()))
         val guestStore = mockk<GuestIdentityStore>()
-        coEvery { guestStore.getGuestIdOrNull() } returns null
+        coEvery { guestStore.getGuestTokenOrNull() } returns null
         var pending: kotlin.coroutines.Continuation<Result<List<GameHistoryItem>>>? = null
         repository.historyHandler = { role, _, _ ->
             if (role == GameHistoryRole.HOSTED) kotlin.coroutines.suspendCoroutine<Result<List<GameHistoryItem>>> {
@@ -357,11 +381,11 @@ private class FakeGameSessionRepository : GameSessionRepository {
         role: GameHistoryRole,
         cursor: String?,
         limit: Int,
-        guestId: String?,
+        guestToken: String?,
         includeTotal: Boolean
     ): Result<List<GameHistoryItem>> {
-        calls += HistoryCall(role, cursor, guestId, includeTotal)
-        historyHandler?.let { return it(role, cursor, guestId) }
+        calls += HistoryCall(role, cursor, guestToken, includeTotal)
+        historyHandler?.let { return it(role, cursor, guestToken) }
         return when (role to cursor) {
             GameHistoryRole.PLAYED to null -> Result.Success(
                 listOf(historyItem(1)), PageInfo("played-2", hasMore = true, total = 24)
@@ -388,15 +412,16 @@ private class FakeGameSessionRepository : GameSessionRepository {
     override suspend fun joinRoom(
         sessionCode: String,
         playerName: String?,
-        guestId: String?
+        guestId: String?,
+        guestToken: String?
     ): Result<JoinRoomResult> = error("unused")
 
     override suspend fun getGameHistorySummary(
         gameId: Long,
-        guestId: String?
+        guestToken: String?
     ): Result<GameHistorySummary> = error("unused")
 
-    override suspend fun getGameHistoryAnswers(gameId: Long, guestId: String?): Result<GameReview> =
+    override suspend fun getGameHistoryAnswers(gameId: Long, guestToken: String?): Result<GameReview> =
         error("unused")
 
     override suspend fun getGameResults(gameId: Long): Result<GameResults> = error("unused")

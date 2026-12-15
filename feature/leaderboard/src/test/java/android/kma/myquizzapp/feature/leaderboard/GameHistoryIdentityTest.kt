@@ -200,14 +200,14 @@ class GameHistoryIdentityTest {
         }
 
     @Test
-    fun `guest summary and answers use stored guest identity not socket token`() =
+    fun `guest summary and answers use stored guest token not socket token`() =
         runTest(dispatcher) {
             val f = fixture(SessionState.Guest)
-            coEvery { f.guest.getGuestIdOrNull() } returns "guest-fixture"
-            coEvery { f.repo.getGameHistorySummary(42, "guest-fixture") } returns Result.Success(
+            coEvery { f.guest.getGuestTokenOrNull() } returns "guest-token-fixture"
+            coEvery { f.repo.getGameHistorySummary(42, "guest-token-fixture") } returns Result.Success(
                 summary("Guest", 70)
             )
-            coEvery { f.repo.getGameHistoryAnswers(42, "guest-fixture") } returns Result.Success(
+            coEvery { f.repo.getGameHistoryAnswers(42, "guest-token-fixture") } returns Result.Success(
                 review(8)
             )
             val vm = f.vm(); runCurrent()

@@ -22,7 +22,7 @@ class ProfileStatsRepositoryImpl @Inject constructor(
             cursor = null,
             limit = 1,
             includeTotal = true,
-            guestId = null
+            guestToken = null
         ).requiredTotal()
 
     override suspend fun getCreatedQuizCount(): Result<Int> =

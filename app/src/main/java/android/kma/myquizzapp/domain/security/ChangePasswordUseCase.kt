@@ -28,17 +28,24 @@ class ChangePasswordUseCase @Inject constructor(
         val response = users.changePassword(old, new)
         if (session.captureUserSession() != token) return SecurityMutationResult.SessionChanged
         return when (response) {
-            is Result.Success -> SecurityMutationResult.Completed // Server does NOT revoke sessions.
+            // Backend increments session_version and deletes refresh_sessions on password change.
+            is Result.Success -> finishLocal(token, completed = true)
             is Result.Error -> when {
-                response.error.securitySessionTerminal -> retire(token)
+                response.error.securitySessionTerminal -> finishLocal(token, completed = false)
                 response.error.mutationUncertain -> SecurityMutationResult.Uncertain
                 else -> SecurityMutationResult.Rejected(response.error)
             }
         }
     }
 
-    private suspend fun retire(token: SessionUserToken): SecurityMutationResult = try {
-        if (session.clearSession(token)) SecurityMutationResult.SessionEnded else SecurityMutationResult.SessionChanged
+    /** Retry only local session cleanup; never resend change-password after a confirmed write. */
+    suspend fun finishLocal(
+        token: SessionUserToken,
+        completed: Boolean = false
+    ): SecurityMutationResult = try {
+        if (session.clearSession(token)) {
+            if (completed) SecurityMutationResult.Completed else SecurityMutationResult.SessionEnded
+        } else SecurityMutationResult.SessionChanged
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {

@@ -1,6 +1,9 @@
 package android.kma.myquizzapp.core.datastore
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -13,42 +16,70 @@ import javax.inject.Singleton
 private val Context.guestIdentityDataStore by preferencesDataStore(name = "guest_identity")
 
 /**
- * Lưu UUID định danh cho người chơi khách (guest).
+ * Lưu định danh và phiên token của người chơi khách (guest).
  *
- * Vì sao cần: backend bắt buộc `player_guest_id` dạng uuid khi join mà không có
- * phiên đăng nhập (game.schema.ts). Đây là thứ duy nhất để server nhận ra "vẫn là
- * máy đó" giữa nhiều lần vào phòng, nên PHẢI để cố định theo thiết bị, không sinh
- * mới mỗi lần join (sinh mới thì lịch sử trận của khách ở N39 sẽ vỡ và reconnect
- * sau khi kill app cũng thành người chơi khác).
- *
- * DataStore riêng (file "guest_identity") thay vì nhồi vào SettingsDataStore: đây là
- * định danh, không phải thiết lập — xóa cài đặt (reset settings) không được phép
- * làm mất định danh này.
- *
- * Sinh LƯỜI (lazy): chỉ tạo lần đầu thực sự cần join, không tạo sẵn ở splash —
- * người dùng chỉ xem quiz mãi mãi thì không cần định danh nào cả.
+ * Theo hợp đồng T09 / PR #25 backend:
+ * - Backend cấp `guestToken` (32-byte base64url) khi khách join thành công và đối chiếu
+ *   qua header `x-guest-token` cho các lần join sau cũng như `/games/history`, `/summary`, `/my-answers`.
+ * - `guestToken` được mã hóa AES-256-GCM (Android Keystore) trước khi ghi xuống DataStore;
+ *   nếu giải mã thất bại (tamper / corrupt / legacy unencrypted), client xóa dữ liệu lỗi (fail-closed)
+ *   và trả `null` để cấp phiên khách sạch mới.
  */
 @Singleton
-class GuestIdentityStore @Inject constructor(
-    @ApplicationContext private val context: Context
+class GuestIdentityStore internal constructor(
+    private val dataStore: DataStore<Preferences>,
+    private val cipher: GuestTokenCipher
 ) {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        cipher: GuestTokenCipher
+    ) : this(context.guestIdentityDataStore, cipher)
 
-    /** Đọc UUID hiện có mà không tạo mới; dùng cho màn lịch sử của guest. */
+    /** Đọc `guestToken` đã giải mã; xóa và trả `null` nếu thiếu hoặc bị hỏng/can thiệp. */
+    suspend fun getGuestTokenOrNull(): String? {
+        val raw = dataStore.data.first()[KEY_GUEST_TOKEN]?.takeIf { it.isNotBlank() } ?: return null
+        val decrypted = cipher.decrypt(raw, GUEST_TOKEN_AAD)?.takeIf { it.isNotBlank() }
+        if (decrypted == null) {
+            clearGuestSession()
+            return null
+        }
+        return decrypted
+    }
+
+    /** Lưu `guestToken` đã mã hóa AES-256-GCM (và `player_guest_id` nếu backend trả kèm). */
+    suspend fun saveGuestSession(guestToken: String, guestId: String? = null) {
+        val trimmed = guestToken.trim()
+        require(trimmed.isNotEmpty()) { "guestToken must not be blank" }
+        val encryptedToken = cipher.encrypt(trimmed, GUEST_TOKEN_AAD)
+        dataStore.edit { prefs ->
+            prefs[KEY_GUEST_TOKEN] = encryptedToken
+            val cleanId = guestId?.trim()?.takeIf { it.isNotEmpty() }
+            if (cleanId != null) {
+                prefs[KEY_GUEST_ID] = cleanId
+            }
+        }
+    }
+
+    /** Xóa sạch token và guestId khi phiên hết hạn (`401`), bị thu hồi, hoặc hỏng. */
+    suspend fun clearGuestSession() {
+        dataStore.edit { prefs ->
+            prefs.remove(KEY_GUEST_TOKEN)
+            prefs.remove(KEY_GUEST_ID)
+        }
+    }
+
+    /** Đọc UUID hiện có mà không tạo mới. */
     suspend fun getGuestIdOrNull(): String? =
-        context.guestIdentityDataStore.data.first()[KEY_GUEST_ID]?.takeIf { it.isNotBlank() }
+        dataStore.data.first()[KEY_GUEST_ID]?.takeIf { it.isNotBlank() }
 
-    /**
-     * Lấy uuid đã lưu, hoặc sinh mới và lưu lại nếu chưa có.
-     *
-     * Dùng `edit` để đọc-ghi trong một transaction: hai lần gọi song song sẽ không
-     * sinh ra hai uuid khác nhau.
-     */
+    /** Lấy uuid đã lưu, hoặc sinh mới và lưu lại nếu chưa có. */
     suspend fun getOrCreateGuestId(): String {
-        val existing = context.guestIdentityDataStore.data.first()[KEY_GUEST_ID]
+        val existing = dataStore.data.first()[KEY_GUEST_ID]
         if (!existing.isNullOrBlank()) return existing
 
         var result = ""
-        context.guestIdentityDataStore.edit { prefs ->
+        dataStore.edit { prefs ->
             val current = prefs[KEY_GUEST_ID]
             result = if (current.isNullOrBlank()) {
                 UUID.randomUUID().toString().also { prefs[KEY_GUEST_ID] = it }
@@ -59,7 +90,13 @@ class GuestIdentityStore @Inject constructor(
         return result
     }
 
-    private companion object {
+    internal companion object {
+        @VisibleForTesting
         val KEY_GUEST_ID = stringPreferencesKey("guest_id")
+
+        @VisibleForTesting
+        val KEY_GUEST_TOKEN = stringPreferencesKey("guest_token_enc")
+
+        private const val GUEST_TOKEN_AAD = "guest_session_token:v1"
     }
 }
