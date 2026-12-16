@@ -39,4 +39,10 @@ class DeepLinkManifestRegressionTest {
         assertFalse(isReadyToConsumeDeepLink(hasPendingDeepLink = false, hasCurrentDestination = true, isOnSplash = false))
         assertTrue(isReadyToConsumeDeepLink(hasPendingDeepLink = true, hasCurrentDestination = true, isOnSplash = false))
     }
+
+    @Test
+    fun `shouldRefreshSessionOnResume skips refresh inside AuthGraph`() {
+        assertFalse(shouldRefreshSessionOnResume(inAuthGraph = true))
+        assertTrue(shouldRefreshSessionOnResume(inAuthGraph = false))
+    }
 }

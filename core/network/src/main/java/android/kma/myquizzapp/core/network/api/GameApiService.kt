@@ -8,6 +8,8 @@ import android.kma.myquizzapp.core.network.dto.GameHistorySummaryResponseDto
 import android.kma.myquizzapp.core.network.dto.GameModesResponseDto
 import android.kma.myquizzapp.core.network.dto.GameResultsResponseDto
 import android.kma.myquizzapp.core.network.dto.GameReviewResponseDto
+import android.kma.myquizzapp.core.network.dto.GuestSessionRevokeResponseDto
+import android.kma.myquizzapp.core.network.dto.GuestSessionRotateResponseDto
 import android.kma.myquizzapp.core.network.dto.HostTokenResponseDto
 import android.kma.myquizzapp.core.network.dto.JoinGameRequestDto
 import android.kma.myquizzapp.core.network.dto.JoinGameResponseDto
@@ -41,38 +43,51 @@ interface GameApiService {
 
     /**
      * Vào phòng. optionalAuth: có cookie thì server dùng danh tính phiên đăng nhập
-     * và bỏ qua body; không có cookie thì bắt buộc có player_name + player_guest_id.
-     * Trả về 201 kèm socketToken phẳng.
+     * và bỏ qua body; không có cookie thì gửi `player_name` và kèm header `x-guest-token` nếu đã có phiên khách.
+     * Trả về 201 kèm `socketToken` và `guestToken` (nếu là khách).
      */
     @POST("games/{code}/join")
     suspend fun joinRoom(
         @Path("code") sessionCode: String,
-        @Body body: JoinGameRequestDto
+        @Body body: JoinGameRequestDto,
+        @Header("x-guest-token") guestToken: String? = null
     ): Result<JoinGameResponseDto>
 
-    /** Optional-auth history: client có cookie cho user, header UUID cho guest. */
+    /** Optional-auth history: client có cookie cho user, header `x-guest-token` cho guest. */
     @GET("games/history")
     suspend fun getGameHistory(
         @Query("role") role: String,
         @Query("cursor") cursor: String? = null,
         @Query("limit") limit: Int = 20,
         @Query("include_total") includeTotal: Boolean = false,
-        @Header("x-guest-id") guestId: String? = null
+        @Header("x-guest-token") guestToken: String? = null
     ): Result<GameHistoryResponseDto>
 
     /** Tổng quan một trận cũ; cookie user thắng header guest nếu cả hai cùng có. */
     @GET("games/{id}/summary")
     suspend fun getGameHistorySummary(
         @Path("id") gameId: Long,
-        @Header("x-guest-id") guestId: String? = null
+        @Header("x-guest-token") guestToken: String? = null
     ): Result<GameHistorySummaryResponseDto>
 
-    /** Answer sheet lịch sử dùng cookie/guest id thay cho socket token đã mất. */
+    /** Answer sheet lịch sử dùng cookie/guest token thay cho socket token đã mất. */
     @GET("games/{id}/my-answers")
     suspend fun getGameHistoryAnswers(
         @Path("id") gameId: Long,
-        @Header("x-guest-id") guestId: String? = null
+        @Header("x-guest-token") guestToken: String? = null
     ): Result<GameReviewResponseDto>
+
+    /** Xoay vòng guest token hiện tại, trả về `{ guestToken, expiresAt }`. */
+    @POST("games/guest-session/rotate")
+    suspend fun rotateGuestSession(
+        @Header("x-guest-token") guestToken: String
+    ): Result<GuestSessionRotateResponseDto>
+
+    /** Thu hồi guest token ngay lập tức, trả về `{ revoked: true }`. */
+    @POST("games/guest-session/revoke")
+    suspend fun revokeGuestSession(
+        @Header("x-guest-token") guestToken: String
+    ): Result<GuestSessionRevokeResponseDto>
 
     /** Kết quả công khai; chỉ dùng làm fallback khi payload `game:ended` không còn trong RAM. */
     @GET("games/{id}/results")

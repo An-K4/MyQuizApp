@@ -8,6 +8,7 @@ import android.kma.myquizzapp.core.common.model.GameHistorySummary
 import android.kma.myquizzapp.core.common.model.GameModeDescriptor
 import android.kma.myquizzapp.core.common.model.GameResults
 import android.kma.myquizzapp.core.common.model.GameReview
+import android.kma.myquizzapp.core.common.model.GuestSessionRotation
 import android.kma.myquizzapp.core.common.model.JoinRoomResult
 import android.kma.myquizzapp.core.common.model.RoomLookup
 import android.kma.myquizzapp.core.common.repository.GameSessionRepository
@@ -39,27 +40,29 @@ class GameSessionRepositoryImpl @Inject constructor(
         gameApi.lookupRoom(sessionCode.trim().uppercase()).map { it.toDomain() }
 
     /**
-     * Người đã đăng nhập: cả hai tham số null → body `{}` (explicitNulls = false),
-     * server tự điền danh tính từ cookie. Guest: tên + uuid thiết bị.
+     * Người đã đăng nhập: body `{}` và không kèm header khách, server tự điền từ cookie.
+     * Guest: tên + optional `x-guest-token` (khách mới có thể bỏ qua `player_guest_id` để backend tự sinh).
      */
     override suspend fun joinRoom(
         sessionCode: String,
         playerName: String?,
-        guestId: String?
+        guestId: String?,
+        guestToken: String?
     ): Result<JoinRoomResult> =
         gameApi.joinRoom(
             sessionCode = sessionCode.trim().uppercase(),
             body = JoinGameRequestDto(
                 playerName = playerName?.trim(),
                 playerGuestId = guestId
-            )
+            ),
+            guestToken = guestToken
         ).map { it.toDomain() }
 
     override suspend fun getGameHistory(
         role: GameHistoryRole,
         cursor: String?,
         limit: Int,
-        guestId: String?,
+        guestToken: String?,
         includeTotal: Boolean
     ): Result<List<GameHistoryItem>> =
         gameApi.getGameHistory(
@@ -67,20 +70,26 @@ class GameSessionRepositoryImpl @Inject constructor(
             cursor = cursor,
             limit = limit,
             includeTotal = includeTotal,
-            guestId = guestId
+            guestToken = guestToken
         ).map { response -> response.sessions.map { it.toDomain() } }
 
     override suspend fun getGameHistorySummary(
         gameId: Long,
-        guestId: String?
+        guestToken: String?
     ): Result<GameHistorySummary> =
-        gameApi.getGameHistorySummary(gameId, guestId).map { it.summary.toDomain() }
+        gameApi.getGameHistorySummary(gameId, guestToken).map { it.summary.toDomain() }
 
     override suspend fun getGameHistoryAnswers(
         gameId: Long,
-        guestId: String?
+        guestToken: String?
     ): Result<GameReview> =
-        gameApi.getGameHistoryAnswers(gameId, guestId).map { it.review.toDomain() }
+        gameApi.getGameHistoryAnswers(gameId, guestToken).map { it.review.toDomain() }
+
+    override suspend fun rotateGuestSession(guestToken: String): Result<GuestSessionRotation> =
+        gameApi.rotateGuestSession(guestToken).map { it.toDomain() }
+
+    override suspend fun revokeGuestSession(guestToken: String): Result<Boolean> =
+        gameApi.revokeGuestSession(guestToken).map { it.revoked }
 
     override suspend fun getGameResults(gameId: Long): Result<GameResults> =
         publicApi.getGameResults(gameId).map { it.results.toDomain() }

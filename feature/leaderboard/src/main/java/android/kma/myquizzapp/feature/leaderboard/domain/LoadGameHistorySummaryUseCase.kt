@@ -8,21 +8,29 @@ import android.kma.myquizzapp.core.common.result.Result
 import android.kma.myquizzapp.core.datastore.GuestIdentityStore
 import javax.inject.Inject
 
-/** Tải tổng quan một trận cũ bằng cookie user hoặc UUID guest đã tồn tại. */
+/** Tải tổng quan một trận cũ bằng cookie user hoặc `guestToken` đã lưu. */
 class LoadGameHistorySummaryUseCase @Inject constructor(
     private val repository: GameSessionRepository,
     private val guestIdentityStore: GuestIdentityStore
 ) {
     suspend operator fun invoke(gameId: Long, session: SessionState): Result<GameHistorySummary> {
-        val guestId = when (session) {
+        val guestToken = when (session) {
             is SessionState.LoggedIn -> null
-            SessionState.Guest -> guestIdentityStore.getGuestIdOrNull()
-                ?: return Result.Error(AppError.Unknown(IllegalStateException("Guest identity is missing")))
+            SessionState.Guest -> guestIdentityStore.getGuestTokenOrNull()
+                ?: return Result.Error(AppError.Unknown(IllegalStateException("Guest token is missing")))
 
             SessionState.Unknown -> return Result.Error(
                 AppError.Unknown(IllegalStateException("Session is not resolved"))
             )
         }
-        return repository.getGameHistorySummary(gameId, guestId)
+        val result = repository.getGameHistorySummary(gameId, guestToken)
+        if (session == SessionState.Guest && result is Result.Error && result.error == GUEST_AUTH_REQUIRED) {
+            guestIdentityStore.clearGuestSession()
+        }
+        return result
+    }
+
+    private companion object {
+        val GUEST_AUTH_REQUIRED = AppError.Api("GAME_AUTH_REQUIRED")
     }
 }

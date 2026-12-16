@@ -31,6 +31,7 @@ class AccountSecurityViewModel @Inject constructor(
     private val effects = Channel<AccountSecurityEffect>(Channel.BUFFERED)
     val effect = effects.receiveAsFlow()
     private var cleanupToken: SessionUserToken? = null
+    private var cleanupAction: SecurityAction? = null
 
     init {
         viewModelScope.launch {
@@ -160,14 +161,15 @@ class AccountSecurityViewModel @Inject constructor(
 
     private fun retryCleanup() {
         val token = cleanupToken ?: return
+        val action = cleanupAction ?: SecurityAction.DEACTIVATE
         if (!state.value.cleanupPending || state.value.busy != null) return
-        state.update { it.copy(busy = SecurityAction.DEACTIVATE) }
+        state.update { it.copy(busy = action) }
         viewModelScope.launch {
-            handle(
-                deactivateAccount.finishLocal(token),
-                SecurityAction.DEACTIVATE,
-                token
-            )
+            val result = when (action) {
+                SecurityAction.CHANGE_PASSWORD -> changePassword.finishLocal(token, completed = true)
+                SecurityAction.DEACTIVATE -> deactivateAccount.finishLocal(token)
+            }
+            handle(result, action, token)
         }
     }
 
@@ -179,10 +181,12 @@ class AccountSecurityViewModel @Inject constructor(
         when (result) {
             SecurityMutationResult.Completed -> {
                 eraseSecrets()
+                cleanupToken = null
+                cleanupAction = null
                 if (action == SecurityAction.CHANGE_PASSWORD) {
-                    if (observeAccount.current().token == token) effects.send(
-                        AccountSecurityEffect.Message(
-                            "Đã đổi mật khẩu. Phiên hiện tại vẫn được giữ."
+                    if (observeAccount.current().token == null) effects.send(
+                        AccountSecurityEffect.SessionEnded(
+                            "Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới."
                         )
                     )
                 } else if (observeAccount.current().token == null) effects.send(
@@ -192,6 +196,8 @@ class AccountSecurityViewModel @Inject constructor(
 
             SecurityMutationResult.SessionEnded -> {
                 eraseSecrets()
+                cleanupToken = null
+                cleanupAction = null
                 if (observeAccount.current().token == null) effects.send(
                     AccountSecurityEffect.SessionEnded(
                         "Phiên đăng nhập đã kết thúc"
@@ -201,6 +207,7 @@ class AccountSecurityViewModel @Inject constructor(
 
             SecurityMutationResult.SessionChanged -> {
                 cleanupToken = null
+                cleanupAction = null
                 state.value = AccountSecurityUiState(account = observeAccount.current())
                 if (observeAccount.current().token == null) effects.send(
                     AccountSecurityEffect.SessionEnded(
@@ -224,16 +231,23 @@ class AccountSecurityViewModel @Inject constructor(
                 eraseSecrets()
                 if (observeAccount.current().token != null) {
                     cleanupToken = null
+                    cleanupAction = null
                     state.value = AccountSecurityUiState(account = observeAccount.current())
                     effects.send(AccountSecurityEffect.Message("Phiên đăng nhập đã thay đổi. Kết quả cũ không được áp dụng."))
                     return
                 }
                 cleanupToken = token
+                cleanupAction = action
+                val pendingMessage = if (action == SecurityAction.CHANGE_PASSWORD) {
+                    "Đã đổi mật khẩu nhưng chưa dọn được phiên trên thiết bị. Nút bên dưới chỉ dọn phiên, không gửi lại yêu cầu đổi mật khẩu."
+                } else {
+                    "Cần dọn phiên trên thiết bị. Nút bên dưới chỉ dọn phiên, không gửi lại yêu cầu vô hiệu hóa."
+                }
                 state.update {
                     it.copy(
                         account = observeAccount.current(),
                         cleanupPending = true,
-                        message = "Cần dọn phiên trên thiết bị. Nút bên dưới chỉ dọn phiên, không gửi lại yêu cầu vô hiệu hóa."
+                        message = pendingMessage
                     )
                 }
             }
@@ -266,6 +280,7 @@ class AccountSecurityViewModel @Inject constructor(
     override fun onCleared() {
         eraseSecrets()
         cleanupToken = null
+        cleanupAction = null
         super.onCleared()
     }
 }

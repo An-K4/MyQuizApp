@@ -8,6 +8,7 @@ import android.kma.myquizzapp.core.common.result.Result
 import android.kma.myquizzapp.domain.security.ChangePasswordUseCase
 import android.kma.myquizzapp.domain.security.DeactivateAccountUseCase
 import android.kma.myquizzapp.domain.security.ObserveSecurityAccountUseCase
+import android.kma.myquizzapp.presentation.profile.AccountSecurityEffect
 import android.kma.myquizzapp.presentation.profile.AccountSecurityIntent
 import android.kma.myquizzapp.presentation.profile.AccountSecurityUiState
 import android.kma.myquizzapp.presentation.profile.AccountSecurityViewModel
@@ -15,6 +16,7 @@ import android.kma.myquizzapp.presentation.profile.SecurityAction
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -50,7 +52,7 @@ class AccountSecurityViewModelTest {
     }
 
     @Test
-    fun `duplicate submit sends one request and success clears every password`() =
+    fun `duplicate submit sends one request and success clears secrets and local session`() =
         runTest(dispatcher) {
             val users = SecurityTestUsers();
             val session = ProfileTestSession();
@@ -60,11 +62,13 @@ class AccountSecurityViewModelTest {
             vm.onIntent(AccountSecurityIntent.ChangePassword); vm.onIntent(AccountSecurityIntent.ChangePassword)
             runCurrent(); assertEquals(1, users.changeCalls)
             gate.complete(Result.Success(Unit)); runCurrent()
-            assertEquals("", vm.uiState.value.oldPassword); assertEquals(
-            "",
-            vm.uiState.value.newPassword
-        )
-            assertNotNull(session.captureUserSession())
+            assertEquals("", vm.uiState.value.oldPassword)
+            assertEquals("", vm.uiState.value.newPassword)
+            assertNull(session.captureUserSession())
+            assertEquals(
+                AccountSecurityEffect.SessionEnded("Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới."),
+                vm.effect.first()
+            )
         }
 
     @Test
@@ -143,6 +147,38 @@ class AccountSecurityViewModelTest {
         assertFalse(vm.uiState.value.canEdit)
         vm.onIntent(AccountSecurityIntent.ChangePassword); runCurrent()
         assertEquals(0, users.changeCalls)
+    }
+
+    @Test
+    fun `change password cleanup failure remains visible after guest and retry does not resubmit change`() = runTest(dispatcher) {
+        val users = SecurityTestUsers()
+        val base = ProfileTestSession()
+        var attempts = 0
+        val session = object : SessionRepository by base {
+            override suspend fun clearSession(token: SessionUserToken): Boolean {
+                attempts++
+                if (attempts == 1) {
+                    base.onSignedOut()
+                    throw IllegalStateException("storage unavailable")
+                }
+                return true
+            }
+        }
+        val vm = vm(users, session)
+        runCurrent()
+        fill(vm)
+        vm.onIntent(AccountSecurityIntent.ChangePassword)
+        runCurrent()
+        assertTrue(vm.uiState.value.cleanupPending)
+        assertNull(vm.uiState.value.account.token)
+        vm.onIntent(AccountSecurityIntent.RetryLocalCleanup)
+        runCurrent()
+        assertEquals(2, attempts)
+        assertEquals(1, users.changeCalls)
+        assertEquals(
+            AccountSecurityEffect.SessionEnded("Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới."),
+            vm.effect.first()
+        )
     }
 
     @Test

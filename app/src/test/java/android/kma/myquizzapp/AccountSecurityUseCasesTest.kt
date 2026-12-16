@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -32,8 +33,8 @@ class AccountSecurityUseCasesTest {
     }
 
     @Test
-    fun `changing password keeps session and opaque password bytes`() = runTest {
-        val users = SecurityTestUsers();
+    fun `changing password clears local session and preserves opaque password bytes`() = runTest {
+        val users = SecurityTestUsers()
         val session = ProfileTestSession()
         val token = checkNotNull(session.captureUserSession())
         assertEquals(
@@ -41,7 +42,8 @@ class AccountSecurityUseCasesTest {
             ChangePasswordUseCase(users, session)(" oldpass", " newpass", " newpass", token)
         )
         assertEquals(" oldpass" to " newpass", users.lastPasswords)
-        assertEquals(token, session.captureUserSession())
+        assertEquals(SessionState.Guest, session.state.value)
+        assertNull(session.captureUserSession())
     }
 
     @Test

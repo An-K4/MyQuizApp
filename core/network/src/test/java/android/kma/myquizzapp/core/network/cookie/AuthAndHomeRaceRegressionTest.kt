@@ -168,7 +168,7 @@ class AuthAndHomeRaceRegressionTest {
             server.enqueue(errorResponse(401, "GAME_AUTH_REQUIRED"))
             server.enqueue(errorResponse(400, "AUTH_REFRESH_INVALID"))
 
-            val result = gameApi.getGameHistory(role = "played", guestId = "guest-uuid-1")
+            val result = gameApi.getGameHistory(role = "played", guestToken = "guest-token-1")
 
             assertEquals(Result.Error(AppError.Api("GAME_AUTH_REQUIRED")), result)
             assertEquals(

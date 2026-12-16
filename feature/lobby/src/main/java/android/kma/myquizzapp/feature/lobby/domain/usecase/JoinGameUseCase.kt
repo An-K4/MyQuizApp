@@ -12,21 +12,13 @@ import javax.inject.Inject
 /**
  * Vào phòng bằng mã — gồm toàn bộ phần "ta là ai" ở một chỗ.
  *
- * Ba việc được gom vào đây vì chúng luôn đi cùng nhau và không phải việc của UI:
- *
- * 1. Xác định đã đăng nhập hay là khách ([SessionRepository]).
- * 2. Người đã đăng nhập: KHÔNG gửi gì trong body. Backend tự dựng player từ
- *    `req.user` (fullname + avatar) và bỏ qua body — có gửi tên lên cũng bị ghi đè.
- * 3. Khách: bắt buộc có nickname + uuid thiết bị lấy từ [GuestIdentityStore]
- *    (sinh lần đầu ở đúng lần join đầu tiên, sau đó dùng lại mãi mãi).
- *
- * KHÔNG kiểm tra `allowGuests` ở đây: thế nhập mã đã tra phòng trước nên biết
- * sớm hơn và chặn trước khi hỏi tên; ngoài ra server vẫn chặn lần cuối bằng
- * GAME_GUESTS_NOT_ALLOWED nên không có lỗ hỏng.
- *
- * N19.6: chuyển từ `CheckAuthStateUseCase` sang [SessionRepository]. Cái cũ gọi
- * `GET /users/me` MỎI LẦN được gọi và còn ghi cờ guest vào DataStore; cái mới
- * đọc trạng thái đã có trong bộ nhớ và chỉ gọi mạng khi thật sự chưa biết.
+ * Theo hợp đồng T09 / PR #25 backend:
+ * 1. Đã đăng nhập: KHÔNG gửi gì trong body, không gửi header khách; backend lấy từ cookie.
+ * 2. Khách đã có `guestToken`: gửi qua header `x-guest-token` (không gửi `player_guest_id` lệch).
+ *    Nếu token hết hạn / bị thu hồi (`401 GAME_AUTH_REQUIRED` hoặc `403 GAME_FORBIDDEN`), xóa phiên
+ *    khách cũ và tự động thử lại 1 lần như khách mới để lấy `guestToken` mới.
+ * 3. Khách mới (chưa có `guestToken`): gửi tên, để trống `player_guest_id` để backend tự sinh UUID
+ *    kèm `guestToken` mới rồi lưu mã hóa qua [GuestIdentityStore.saveGuestSession].
  */
 class JoinGameUseCase @Inject constructor(
     private val gameSessionRepository: GameSessionRepository,
@@ -48,24 +40,59 @@ class JoinGameUseCase @Inject constructor(
             val guestName = requireNotNull(nickname?.trim()?.takeIf { it.isNotEmpty() }) {
                 "Khách phải có nickname trước khi join — UI cần validate bằng NicknameValidator"
             }
+            joinAsGuest(sessionCode, guestName)
+        }
+
+        is SessionState.Unknown -> Result.Error(AppError.Network)
+    }
+
+    private suspend fun joinAsGuest(
+        sessionCode: String,
+        guestName: String
+    ): Result<JoinRoomResult> {
+        val existingToken = guestIdentityStore.getGuestTokenOrNull()
+        val initialResult = gameSessionRepository.joinRoom(
+            sessionCode = sessionCode,
+            playerName = guestName,
+            guestId = null,
+            guestToken = existingToken
+        )
+
+        val finalResult = if (existingToken != null && initialResult.isGuestSessionRejected()) {
+            guestIdentityStore.clearGuestSession()
             gameSessionRepository.joinRoom(
                 sessionCode = sessionCode,
                 playerName = guestName,
-                guestId = guestIdentityStore.getOrCreateGuestId()
+                guestId = null,
+                guestToken = null
             )
+        } else {
+            initialResult
         }
 
-        // Không đoán là khách ở đây: join sai tư cách sẽ tạo một bản ghi player rác
-        // mang tên sai trong phòng, không đảo lại được. Để UI báo lỗi mạng cho người
-        // dùng thử lại. Trên thực tế nhánh này gần như không xảy ra vì thế nhập mã
-        // đã chốt phiên trước đó rồi.
-        is SessionState.Unknown -> Result.Error(AppError.Network)
+        if (finalResult is Result.Success) {
+            finalResult.data.guestToken?.takeIf { it.isNotBlank() }?.let { issuedToken ->
+                guestIdentityStore.saveGuestSession(
+                    guestToken = issuedToken,
+                    guestId = finalResult.data.player.playerGuestId
+                )
+            }
+        }
+        return finalResult
     }
+
+    private fun Result<JoinRoomResult>.isGuestSessionRejected(): Boolean =
+        this is Result.Error && (error == GUEST_AUTH_REQUIRED || error == GUEST_FORBIDDEN)
 
     private suspend fun resolveSession(): SessionState {
         val current = session.state.value
         if (current !is SessionState.Unknown) return current
         session.refresh()
         return session.state.value
+    }
+
+    private companion object {
+        val GUEST_AUTH_REQUIRED = AppError.Api("GAME_AUTH_REQUIRED")
+        val GUEST_FORBIDDEN = AppError.Api("GAME_FORBIDDEN")
     }
 }

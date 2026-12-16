@@ -13,9 +13,9 @@ import javax.inject.Inject
 /**
  * Nạp một trang lịch sử theo đúng danh tính hiện tại.
  *
- * Guest chưa từng join chưa có UUID: trả trang rỗng ngay, không tạo định danh chỉ
- * vì người dùng mở tab Hoạt động. User đăng nhập không gửi guest id vì cookie luôn
- * phải thắng ở backend.
+ * Guest chưa có `guestToken` (hoặc token đã hết hạn/bị thu hồi `GAME_AUTH_REQUIRED`):
+ * dọn token cục bộ và trả trang rỗng, không hiện lỗi đòi đăng nhập.
+ * User đăng nhập không gửi guest token vì cookie luôn thắng ở backend.
  */
 class LoadGameHistoryUseCase @Inject constructor(
     private val repository: GameSessionRepository,
@@ -28,21 +28,33 @@ class LoadGameHistoryUseCase @Inject constructor(
         limit: Int = 20,
         includeTotal: Boolean = false
     ): Result<List<GameHistoryItem>> {
-        val guestId = when (session) {
+        val guestToken = when (session) {
             is SessionState.LoggedIn -> null
-            SessionState.Guest -> guestIdentityStore.getGuestIdOrNull()
-                ?: return Result.Success(emptyList(), PageInfo(nextCursor = null, hasMore = false))
+            SessionState.Guest -> guestIdentityStore.getGuestTokenOrNull()
+                ?: return emptyPage()
 
             SessionState.Unknown -> return Result.Error(
                 AppError.Unknown(IllegalStateException("Session is not resolved"))
             )
         }
-        return repository.getGameHistory(
+        val result = repository.getGameHistory(
             role = role,
             cursor = cursor,
             limit = limit,
-            guestId = guestId,
+            guestToken = guestToken,
             includeTotal = includeTotal
         )
+        if (session == SessionState.Guest && result is Result.Error && result.error == GUEST_AUTH_REQUIRED) {
+            guestIdentityStore.clearGuestSession()
+            return emptyPage()
+        }
+        return result
+    }
+
+    private fun emptyPage(): Result.Success<List<GameHistoryItem>> =
+        Result.Success(emptyList(), PageInfo(nextCursor = null, hasMore = false))
+
+    private companion object {
+        val GUEST_AUTH_REQUIRED = AppError.Api("GAME_AUTH_REQUIRED")
     }
 }

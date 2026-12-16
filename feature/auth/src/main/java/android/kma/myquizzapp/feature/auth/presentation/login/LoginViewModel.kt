@@ -56,6 +56,12 @@ class LoginViewModel @Inject constructor(
             }
 
             LoginIntent.Submit -> submit()
+            LoginIntent.GoogleSignInStarted -> _uiState.update {
+                if (it.isBusy) it else it.copy(isGoogleLoading = true)
+            }
+            LoginIntent.GoogleSignInEnded -> _uiState.update {
+                it.copy(isGoogleLoading = false)
+            }
             LoginIntent.PlayAsGuest -> playAsGuest()
             is LoginIntent.GoogleTokenReceived -> loginWithGoogle(intent.idToken)
             LoginIntent.GoToForgotPassword -> viewModelScope.launch { _effect.send(LoginEffect.NavigateToForgotPassword) }
@@ -64,6 +70,7 @@ class LoginViewModel @Inject constructor(
 
     private fun submit() {
         val s = uiState.value
+        if (s.isBusy) return
         // Validate client-side TRƯỚC — tiết kiệm 1 round-trip; server vẫn validate lại
         // (server-authoritative), nên rule ở đây chỉ để UX, khớp auth.schema.ts.
         val emailResult = EmailValidator.validate(s.email.trim())
@@ -82,28 +89,40 @@ class LoginViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val result = loginUseCase(s.email.trim(), s.password)
-            _uiState.update { it.copy(isLoading = false) }
             when (result) {
-                is Result.Success -> _effect.send(LoginEffect.NavigateToHostHome)
-                is Result.Error -> _effect.send(LoginEffect.ShowMessage(result.error.toUserMessage()))
+                is Result.Success -> {
+                    _uiState.update { it.copy(isLoading = false, isAuthSucceeded = true) }
+                    _effect.send(LoginEffect.NavigateToHostHome)
+                }
+                is Result.Error -> {
+                    _uiState.update { it.copy(isLoading = false) }
+                    _effect.send(LoginEffect.ShowMessage(result.error.toUserMessage()))
+                }
             }
         }
     }
 
     private fun loginWithGoogle(idToken: String) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            _uiState.update { it.copy(isGoogleLoading = true) }
             val result = loginWithGoogleUseCase(idToken)
-            _uiState.update { it.copy(isLoading = false) }
             when (result) {
-                is Result.Success -> _effect.send(LoginEffect.NavigateToHostHome)
-                is Result.Error -> _effect.send(LoginEffect.ShowMessage(result.error.toUserMessage()))
+                is Result.Success -> {
+                    _uiState.update { it.copy(isGoogleLoading = false, isAuthSucceeded = true) }
+                    _effect.send(LoginEffect.NavigateToHostHome)
+                }
+                is Result.Error -> {
+                    _uiState.update { it.copy(isGoogleLoading = false) }
+                    _effect.send(LoginEffect.ShowMessage(result.error.toUserMessage()))
+                }
             }
         }
     }
 
     private fun playAsGuest() {
+        if (uiState.value.isBusy) return
         viewModelScope.launch {
+            _uiState.update { it.copy(isAuthSucceeded = true) }
             enableGuestModeUseCase()
             _effect.send(LoginEffect.NavigateToGuestHome)
         }
