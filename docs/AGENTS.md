@@ -31,7 +31,7 @@ Toàn bộ tài liệu kỹ thuật đã được quy hoạch gọn gàng trong 
 | **Kiến trúc & Cấu trúc** | [`docs/architecture/01_design_document_v2.md`](architecture/01_design_document_v2.md)<br>[`docs/architecture/02_project_structure.md`](architecture/02_project_structure.md)<br>[Quy ước lập trình](architecture/03_coding_conventions.md) | Thiết kế hệ thống, 14 module Android, DTO contracts, CookieJar, Authenticator, Socket flow và quy ước code. |
 | **Lộ trình & Tiến độ** | [Roadmap bảo mật và tối ưu hai môn](roadmap/04_security_performance_plan.md)<br>[Roadmap 50 ngày lịch sử](roadmap/01_50_day_roadmap.md)<br>[N46 lịch sử](roadmap/02_n46_ui_polish_progress.md)<br>[N47–N50 lịch sử](roadmap/03_n47_n50_release_gates.md) | Chỉ theo dõi tiến độ mới ở roadmap hai môn; ba file cũ là lịch sử môn Lập trình Android nâng cao, không suy task cũ đã PASS. |
 | **Audit Backend & Bugs** | [`docs/backend-audit/01_backend_17_bugs_status.md`](backend-audit/01_backend_17_bugs_status.md) | Báo cáo chi tiết 17 bug backend; trạng thái cần đối chiếu mã nguồn và bằng chứng nghiệm thu. BUG-13 vẫn chờ E2E. |
-| **Bài tập tối ưu** | [`optimization-report/01_optimization_plan_4_sprints.md`](optimization-report/01_optimization_plan_4_sprints.md)<br>[Trade-off](optimization-report/02_performance_security_tradeoffs.md)<br>[Kịch bản đo](optimization-report/03_benchmark_metrics_scenarios.md) | Kế hoạch Android-only, cân bằng hiệu năng/bảo mật và mẫu evidence. |
+| **Bài tập tối ưu** | [`01_optimization_plan_4_sprints.md`](optimization-report/01_optimization_plan_4_sprints.md)<br>[Trade-off](optimization-report/02_performance_security_tradeoffs.md)<br>[Kịch bản đo](optimization-report/03_benchmark_metrics_scenarios.md)<br>[Số liệu đo Before/After](optimization-report/04_baseline_before.md)<br>[Demo Runbook](optimization-report/05_demo_runbook.md)<br>[Audit hồi quy PR #36–#37](optimization-report/06_post_optimization_regression_audit.md) | Kế hoạch Android-only, cân bằng hiệu năng/bảo mật, số liệu Release và xử lý hồi quy. |
 | **Onboarding & Code Walk** | [`docs/walkthrough/code_walkthrough_12_entrypoints.md`](walkthrough/code_walkthrough_12_entrypoints.md) | Hướng dẫn chi tiết 12 điểm vào (Entry Points) quan trọng nhất của ứng dụng Android. |
 | **Kho tri thức & Bài học** | [`docs/knowledge/INDEX.md`](knowledge/INDEX.md)<br>[`docs/knowledge/`](knowledge/) | 23 bài cũ, hướng dẫn cài đặt và 5 file tri thức theo lô hai môn; đối chiếu source hiện tại. |
 | **Hồ sơ lịch sử** | [`docs/archive/`](archive/)<br>[AGENTS trước refactor](archive/agents_pre_restructure.md) | Checklist lịch sử và bản gốc AGENTS; không coi các checkpoint, quy tắc cũ là trạng thái hiện hành. |
@@ -40,10 +40,10 @@ Toàn bộ tài liệu kỹ thuật đã được quy hoạch gọn gàng trong 
 
 ## 3. CHECKPOINT DỰ ÁN & HƯỚNG DẪN BẮT ĐẦU NHANH
 
-### 3.1. Trạng thái tại thời điểm lập kế hoạch
-- **Android `main`:** `31f8fbf` sau merge PR tài liệu #5; kiểm tra HEAD khi bắt đầu. Các kết quả test lịch sử không tự chứng minh test mới PASS.
-- **Backend local `main`:** `37038f6` khi audit; deployment và các kết quả runtime phải xác minh riêng. Không tự sửa Backend; thông báo người dùng để phối hợp nhóm Backend khi cần.
-- **Roadmap mới:** [Kế hoạch chung bảo mật và tối ưu](roadmap/04_security_performance_plan.md) đã được người dùng duyệt. T01–T04 đã merge vào `main` qua PR #7–#10; các kết quả còn thiếu và nghiệm thu xem roadmap. Không track hoặc push `my_notes.md`.
+### 3.1. Checkpoint hiện tại (cập nhật 16/12/2026)
+- **Android `main`:** `ad0847f` (đã merge đầy đủ PR #7–#37, gồm toàn bộ tối ưu Lô 1–5, ký Release GitHub Actions tag `latest`, sửa lỗi hồi quy và `T09 guestToken`).
+- **Backend `main` / live:** `a06cc1c` (đã triển khai SHA-1 Release Project `808588686055`, Brevo SMTP, `/.well-known/assetlinks.json`, `BUG-16` `/summary`, rate limit 3 bucket, và `guestToken` PR #25). Không tự sửa Backend.
+- **Roadmap & số liệu:** Theo dõi bảng checklist T01–T27 tại [roadmap bảo mật và tối ưu](roadmap/04_security_performance_plan.md) (`18/27` `[x]`, `7` PARTIAL `[ ]`, `2` hoãn/BLOCKED `[ ]`). Tuyệt đối không track hoặc push `my_notes.md`, `tools/`, `REPORT_SLIDE_BRIEF.md`, hay `docs/slide_defense_guide_and_audit.md`.
 
 ### 3.2. Công việc tiếp theo
 1. Đối chiếu trạng thái roadmap và các điểm phụ thuộc Backend trước khi triển khai lô tiếp theo; không suy merge là đã vượt mọi gate.

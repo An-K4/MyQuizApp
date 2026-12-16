@@ -188,15 +188,37 @@
   - **Chênh lệch toàn máy:** **`-1%`**, **`-40,180 µAh` (`-40,18 mAh`)** (so với T01 pilot `-2%`, `-81,08 mAh` trong 900,4 s).
 - **Giới hạn khoa học cần nêu rõ:** (1) T01 pilot chạy trên bản `debug` và chưa ghi độ sáng màn hình, còn T27 chạy trên `after-release-r8.apk` ở độ sáng khóa `39`; (2) cảm biến `Charge counter` trên `Live 4` nhảy theo bước lượng tử thô (~40 mAh/bước ~1% pin). Do đó chỉ ghi nhận đây là bằng chứng định hướng toàn thiết bị ổn định nhiệt/pin/RAM trong 15 phút, không quy kết toàn bộ mức giảm cho riêng thay đổi mã nguồn.
 
+## Đợt kiểm chứng tổng hợp bản Release ký thật sau PR #37 (`ad0847f`, 16/12/2026)
+
+- **Thiết bị & bản cài:** `Live 4` (Android 11, màn `1080x2340`, UID `10625`), cài APK Release ký thật (`latest` từ GitHub Actions PR #37 `ad0847f`), giữ nguyên phiên đăng nhập Google (`pm clear` KHÔNG chạy). Raw lưu cục bộ tại `tools/output/release-suite-20261216-170230/`, `release-suite-20261216-171626/` và `t27-battery-20261216-200329/` (bị Git ignore).
+- **Bảo mật & phát hành (T02 / T08 / T12 / T24):**
+  - `dumpsys package android.kma.myquizzapp`: `pkgFlags=[HAS_CODE ALLOW_CLEAR_USER_DATA]` (`DEBUGGABLE=False`, `ALLOW_BACKUP=False`).
+  - `run-as android.kma.myquizzapp id`: bị OS từ chối (`package not debuggable`).
+  - `dumpsys package domain-preferred-apps`: `myquizz.dpdns.org` → `Status: always : 20000004a`.
+  - `logcat` (20 dòng PID app khi khởi động + cuộn Home): **`0/0`** chuỗi nhạy cảm/debug.
+- **T19 — Startup `N=5` trên Release ký thật:**
+  - Cold `verify`: Min `304`, **p50 `312 ms`**, p95 `447`, Max `447`, Mean `339 ms` (`304, 310, 312, 322, 447 ms`).
+  - Cold `speed-profile`: Min `241`, **p50 `244 ms`** (**`-21,8%`** so với `verify`), p95 `254`, Max `254`, Mean `246 ms` (`241, 241, 244, 250, 254 ms`).
+  - Warm start (`KEYCODE_HOME` + relaunch): Min `72`, **p50 `87 ms`**, p95 `109`, Max `109`, Mean `88,8 ms` (`72, 87, 87, 89, 109 ms`).
+- **T18 — Coil Cache & lưu lượng UID qua ADB Wi-Fi không sạc (`N=5`):**
+  - Run 1 (sau phiên/cache cũ hết hoặc tải mới): `RX = 2084,8 KB`, `TX = 41,3 KB`, `PSS = 110,9 MB`, Start `840 ms`.
+  - Runs 2–5 (warm disk cache): `RX = 26,3 / 24,8 / 21,6 / 21,5 KB` (**p50 `24,8 KB`**, mean `435,8 KB`), `TX p50 = 7,0 KB`, `PSS p50 = 95,9 MB` (`95,8–103,6 MB`), Start p50 `294 ms`.
+  - *Giới hạn:* `pm trim-caches` trên Live 4 Android 11 chưa root trả `cmd: Failure calling service package: Broken pipe (32)`, nên không thể lặp xóa `image_cache` `N>=5` lần mà không `pm clear` làm mất phiên đăng nhập.
+- **T20 — Cuộn Home tự động `45,6 s` (`36 swipe`, `30,5°C → 30,5°C`) trên Release `ad0847f`:**
+  - `1913 frames`, janky **`8` (`0,42%`)**, Frame `p50/p90/p95/p99 = 5 / 9 / 10 / 14 ms`, GPU `p50/p95/p99 = 10 / 19 / 20 ms`, `Slow UI: 3`, `Missed Vsync: 0`, `Frame deadline missed: 4`, `High input latency: 358`.
+  - `TOTAL PSS` sau cuộn: **`140,6 MB`** (`140,580 KB`), `Activities: 1`, `ViewRootImpl: 1`.
+- **T21 — Xoay màn 4 lần + bg/fg + `RUNNING_LOW`:** sau khi ART hoàn tất GC, tiến trình ổn định ở **`Activities: 1`, `ViewRootImpl: 1`, `TOTAL PSS: 119,7 MB`** (`119,738 KB`).
+- **T27 — Pin 15 phút không cắm sạc qua ADB Wi-Fi (`192.168.1.3:5555`, `904 s`, độ sáng khóa `33`):**
+  - Mức pin `37% → 37%` (`0%`), `Charge counter`: `1650,25 mAh → 1569,75 mAh` (**`-80,5 mAh`**, cảm biến fuel-gauge nhảy theo nấc `~40,25 mAh`), nhiệt độ `23,9°C → 23,0°C`, `TOTAL PSS: 89,4 MB → 109,2 MB` (`Activities: 1`, `ViewRootImpl: 1` ở cả 15 mẫu), network delta `RX = 57 KB`, `TX = 21,1 KB`.
+
 ## Các số liệu còn thiếu
 
 | Nội dung | Trạng thái | Lý do / bước tiếp |
 |---|---|---|
-| Startup warm, thời gian Home tương tác | PARTIAL | Có 5 mẫu warm Activity; thời gian Home tương tác chưa đo. |
-| RAM/PSS và CPU | PARTIAL | Có 5 mẫu PSS/RSS và 5 mẫu CPU sau khởi tạo khi cuộn Home; chưa đo peak liên tục hay kịch bản trận. |
-| FPS, frame time/jank Home/Discover | PARTIAL | Có các lượt gfxinfo Home và tốc độ frame render tham khảo; chưa đo FPS hiển thị thực tế hoặc Discover. |
-| REST/socket latency và lưu lượng | PARTIAL | Có 5 request REST Thư viện `all` và chênh lệch traffic UID cho cả lượt instrumented; chưa tách traffic 30 giây Home. Socket ACK NOT RUN do [BUG-ANDROID-01](../backend-audit/01_backend_17_bugs_status.md) chặn luồng lưu cấu hình; đo lại sau khi sửa và xác minh. |
-| Pin theo phiên cố định | PARTIAL | Một phiên 15 phút không cắm sạc cho số đo toàn máy; đã xác nhận Home và tự cuộn, nhưng chưa ghi dataset/độ sáng, chưa đủ đại diện hay quy riêng cho app. |
-| After | NOT RUN | Chưa thử bản cải tiến và chưa đủ điều kiện so sánh. |
+| Startup & Baseline Profile tùy chỉnh (T19) | PARTIAL | Đã đo `verify` vs `speed-profile` + Warm (`N=5`) trên cả `6e33d77` và `ad0847f`; tự sinh custom Macrobenchmark Profile bị **BLOCKED** trên Live 4 (Android 11 chưa root, cần API 33+). |
+| Coil cold-cache `N>=5` (T18) | PARTIAL | Đã đo Wi-Fi không sạc `N=5` trên `ad0847f` (Run 1 `2084,8 KB` → Runs 2–5 warm `21,5–26,3 KB`); lặp `N>=5` cold-cache trim cần máy root hoặc bản Debug (`run-as`) vì `pm trim-caches` báo `Broken pipe (32)` trên Release. |
+| Độ trễ Socket ACK `ms` (T17 / T01) | PARTIAL | Đã sửa `BUG-ANDROID-01` (PR #24), sửa wire contract `answer:submit`/`game:next` (PR #36) và E2E chơi đủ luồng PASS trên Release `ad0847f`; chưa đo riêng bảng độ trễ ACK (`ms`, `N>=5`). |
+| Tiêu hao pin (T27) | PARTIAL | Đã đo 2 phiên 15 phút không sạc trên `6e33d77` (`-40,18 mAh`, độ sáng `39`) và `ad0847f` (`-80,5 mAh`, độ sáng `33`); không so trực tiếp với T01 debug pilot vì khác build/độ sáng và bước nhảy fuel-gauge `~40,25 mAh`. |
+| After tổng thể | PASS (trừ các mục PARTIAL trên) | Đã có số liệu đo sau tối ưu cho T18–T22, T24, T26–T27 trên Live 4 (cập nhật 16/12/2026). |
 
-Không coi T01 là PASS hoặc cho T04 vượt gate chỉ từ các mẫu pilot này. Phương pháp chung và kịch bản xem [03](03_benchmark_metrics_scenarios.md); chỉ cập nhật tiến độ trong [roadmap](../roadmap/04_security_performance_plan.md).
+Chỉ cập nhật tiến độ chính thức trong [roadmap](../roadmap/04_security_performance_plan.md); phương pháp và giới hạn xem [03](03_benchmark_metrics_scenarios.md).

@@ -8,33 +8,33 @@ Bảng thể hiện phân lô cân bằng L0–L4 thay cho số lô theo chuyên
 
 | Done | Mã | Lô | Task / kết quả ngắn | Phụ thuộc | Trạng thái |
 |---|---|---:|---|---|---|
-| [ ] | T01 | 0 | Khóa baseline và phương pháp đo before | — | Đã merge PR #7 (`dacf3bf`); PARTIAL: baseline pilot, ACK NOT RUN do BUG-ANDROID-01, hoãn đo đến khi sửa |
-| [ ] | T02 | 0 | Loại log PII/secret, kiểm thử redaction | — | Đã merge PR #8 (`5ea7fad`); còn xác minh release/log thiết bị |
-| [ ] | T03 | 0 | Chuẩn hóa và xác thực input theo hợp đồng | — | Đã merge PR #9 (`df1ba63`); còn kiểm tra lỗi hiển thị trên thiết bị |
-| [ ] | T04 | 0 | Sửa cold-start offline/session Unknown | T01 | Đã merge PR #10 (`a2d5cb8`); user đã test nhánh, smoke test main chưa xác nhận |
-| [ ] | T05 | 0 | Khôi phục ngữ nghĩa chọn/lưu cookie | — | Đã merge PR #11 (`c8d9463`); test Room và smoke upgrade phiên PASS, chưa xác nhận toàn bộ nghiệm thu |
-| [ ] | T06 | 0 | Chặn race refresh/logout/session | T05 | Đã merge PR #12 (`0938638`); unit test, build, lint PASS trên code `9430056`; đã cài đè, chờ smoke test thiết bị/backend |
-| [ ] | T07 | 2 | Mã hóa cookie bằng Keystore và migration | T05, T06 | Đã merge PR #27 (`ae18843`, commit `692f40a`); mã hóa `AES-256-GCM` qua Android Keystore + `MIGRATION_2_3` + RAM cache, `RoomCookieStoreEncryptionTest` (4/4) & Database Inspector trên Live 4 PASS (`enc:v1:...`, `encrypted = 1`); chờ smoke release |
-| [ ] | T08 | 2 | Chính sách backup/restore dữ liệu bảo mật | T07 | Đã merge PR #28 (`c64b824`, commit `da0d209`); `allowBackup="false"`, `backup_rules.xml` & `data_extraction_rules.xml` loại trừ `myquizz.db`/`datastore/`/`sharedpref`, `BackupPolicyConfigTest` PASS; chờ smoke release |
-| [ ] | T09 | 2 | Tích hợp C04 guestToken có bảo vệ | T07, B1 | Chưa bắt đầu |
-| [ ] | T10 | 3 | Tách Dev/Production và kiểm soát HTTPS/WSS | — | Đã merge PR #21 (`f1dbd5d`); `network_security_config` tách debug/release + `HttpsOnlyInterceptor` + `TransportSecurityPolicyTest` PASS; chưa smoke release |
-| [ ] | T11 | 3 | Pinning API và socket, chính sách host upload | T10, Backend | Chưa bắt đầu (BLOCKED B2: cần SPKI/backup pin từ Backend) |
-| [ ] | T12 | 1 | Bảo vệ deep link/reset Intent | —, xác nhận domain | Đã merge PR #16 (`45f81aa`), PR #29 (`07dc8da`), PR #30 (`87dd305`); mở rộng App Links strict validation + live-match guard + `/join` loading overlay, unit test/lint/build PASS; auto-verify trên Live 4 còn BLOCKED B3 (`assetlinks.json`) |
-| [ ] | T13 | 1 | Audit permission/component/URI | — | Đã merge PR #15 (`a9d9b9d`); audit merged manifest debug/release + chặn URI ngoài `content://`; còn test cross-app URI thiết bị |
-| [ ] | T14 | 3 | Kiểm tra ảnh quiz trước upload | T03, T10 | Đã merge PR #22 (`66c5f58`) & PR #26 (`3497830`, dedup `ImageUploadValidation`); kiểm tra 12 byte magic bytes JPEG/PNG/WebP + nén lặp ≤ 2 MiB trước presign/PUT; test thiết bị trên Live 4 chặn file giả 0 request PASS |
-| [ ] | T15 | 3 | Kiểm tra ảnh avatar trước upload | T03, T10 | Đã merge PR #23 (`e72b96c`) & PR #26 (`3497830`); kiểm tra magic bytes đầu vào/đầu ra JPEG + nén lặp ≤ 2 MiB trước presign/PUT; test thiết bị trên Live 4 chặn `demo_payload.jpg` & `demo_oversize_fake_3mb.jpg` 0 request PASS |
-| [ ] | T16 | 3 | Hợp đồng chống gian lận và xác thực môi trường | Backend | Chưa bắt đầu |
-| [ ] | T17 | 3 | Tương thích tra phòng và lifecycle socket có kiểm chứng | T01, T10, T16 | Đã merge PR #24 (`64d70bb`, commit `9710a30`); sửa `BUG-ANDROID-01` (`PublicGameSessionDto`), thêm test ACK payload/timeout; chờ E2E đo ACK trên thiết bị |
-| [ ] | T18 | 1 | Đo và tối ưu Coil/cache ảnh | T01 | Đã merge PR #17 (`fc263fa`); `AppImageLoader` giới hạn 20% RAM/50 MiB disk, `respectCacheHeaders=false`; mẫu kiểm chứng warm-disk PSS PASS, chưa đo cold-cache nhiều lượt |
-| [ ] | T19 | 1 | Startup và Baseline Profile có benchmark | T01, T04 | Đã đo kiểm soát trên `after-release-r8.apk` (`6e33d77`, Live 4, N=5): `verify` median `318 ms` → `speed-profile` (`baseline.prof` 5,4 KB tích hợp) median `237 ms` (-25,5%), Hot `86 ms`; custom Macrobenchmark profile BLOCKED trên Android 11 chưa root (< API 33) |
-| [ ] | T20 | 1 | Đo/sửa điểm nghẽn Compose và frame | T01 | Đã merge PR #14 (`27e767e`); đã đo 5 lượt after + trace after (kèm caveat `High input latency`/nhiệt độ), chờ smoke/release |
-| [ ] | T21 | 2 | Rà rò bộ nhớ theo lifecycle | T01 | Đã merge PR #19 (`d2b7307`); kiểm tra xoay 4 lần + bg/fg trên Live 4 không rò Activity (`Activities: 1`, `PSS: 166,024 KB`), sửa cleanup socket cũ + `GameSocketClientLifecycleTest` PASS |
-| [ ] | T22 | 4 | R8, signing và smoke test release | T07–T15 | Đã merge PR #31 (`f37fb4f`) & PR #33 (`6e33d77`, fix keep generic `Result<T>`); APK giảm 26,57 MB → 4,25 MB (-84,0%), `ReleaseHardeningConfigTest` + `assembleRelease` + smoke test thực tế trên Live 4 (4 tab, Keystore, deep link, 0 log debug) PASS |
-| [ ] | T23 | 4 | Đo after và so sánh hiệu năng | T01, T04, T17–T21, T26–T27 | Đã tổng hợp bảng Before/After cho T20 (`atrace` + `gfxinfo`), T26 (7→1 req), T18 (`AppImageLoader`), T21 (RAM/socket), T19 (`318→237 ms`), T27 (`-40,18 mAh`/15 phút), Release R8 PSS (`126,478 KB`); còn Socket ACK E2E & Coil cold-cache N≥5 là PARTIAL |
-| [ ] | T24 | 4 | Regression bảo mật và UAT | T02–T17, T22 | Đã smoke test `after-release-r8.apk` (`6e33d77`) trên Live 4: không `DEBUGGABLE`/`ALLOW_BACKUP`, 0 log debug/nhạy cảm, 4 tab + Keystore cookie + chặn `/admin/users` PASS; phần phụ thuộc Backend (B1–B5: C04/pinning/assetlinks/attestation) ghi BLOCKED |
-| [ ] | T25 | 4 | Báo cáo hai môn, bằng chứng và giới hạn | T23, T24 | Đã tổng hợp đầy đủ số liệu, 7 hình minh họa, giới hạn khoa học và bảng dẫn chứng vào `docs/optimization-report/` & `REPORT_SLIDE_BRIEF.md` (cục bộ) |
-| [ ] | T26 | 3 | Đo và tối ưu request REST có bằng chứng | T01 | Đã merge PR #20 (`99da7e0`); debounce tìm kiếm Thư viện 300ms (gõ nhanh 7 ký tự giảm 7→1 request), unit test/lint & kiểm chứng Network Inspector trên Live 4 PASS |
-| [ ] | T27 | 3 | Đo và tối ưu tiêu hao năng lượng | T01, T17 | Đã đo phiên 15 phút không cắm sạc qua ADB Wi-Fi trên Live 4 (`after-release-r8.apk`, `6e33d77`, độ sáng khóa 39): `70% → 69%` (`-40,18 mAh`, `33,2→32,0°C`, `PSS 91,6→139,5 MB`, `Activities: 1`); PARTIAL do khác build/độ sáng với T01 và bước nhảy fuel-gauge |
+| [ ] | T01 | 0 | Khóa baseline và phương pháp đo before | — | Đã merge PR #7 (`dacf3bf`); PARTIAL: có đủ pilot & số liệu before/after T18–T21, T26–T27, riêng Socket ACK `ms` NOT RUN |
+| [x] | T02 | 0 | Loại log PII/secret, kiểm thử redaction | — | Đã merge PR #8 (`5ea7fad`); Release `ad0847f` trên Live 4 (16/12/2026) xác nhận 20 dòng logcat PID có `0/0` chuỗi nhạy cảm |
+| [x] | T03 | 0 | Chuẩn hóa và xác thực input theo hợp đồng | — | Đã merge PR #9 (`df1ba63`); kiểm thử unit & UI/endpoint trên thiết bị PASS |
+| [x] | T04 | 0 | Sửa cold-start offline/session Unknown | T01 | Đã merge PR #10 (`a2d5cb8`) & PR #36 (`ea6c9e3`); smoke cold-start Guest/offline trên Release PASS |
+| [x] | T05 | 0 | Khôi phục ngữ nghĩa chọn/lưu cookie | — | Đã merge PR #11 (`c8d9463`); test Room & giữ phiên nâng cấp trên Live 4 PASS |
+| [x] | T06 | 0 | Chặn race refresh/logout/session | T05 | Đã merge PR #12 (`0938638`), PR #36 (`ea6c9e3`), PR #37 (`ad0847f`); `AuthAndHomeRaceRegressionTest` & Release E2E (Home/Guest/đổi mật khẩu) PASS |
+| [x] | T07 | 2 | Mã hóa cookie bằng Keystore và migration | T05, T06 | Đã merge PR #27 (`ae18843`, commit `692f40a`); mã hóa `AES-256-GCM` qua Android Keystore + `MIGRATION_2_3`, `RoomCookieStoreEncryptionTest` (4/4), Database Inspector (`enc:v1:...`) & Release E2E giữ phiên PASS |
+| [x] | T08 | 2 | Chính sách backup/restore dữ liệu bảo mật | T07 | Đã merge PR #28 (`c64b824`, commit `da0d209`); `BackupPolicyConfigTest` PASS & Release `ad0847f` trên Live 4 xác nhận `ALLOW_BACKUP=False` |
+| [x] | T09 | 2 | Tích hợp C04 guestToken có bảo vệ | T07, B1 | Đã merge PR #37 (`ad0847f`); mã hóa AES-256-GCM `guestToken` trong `GuestIdentityStore` + `x-guest-token` (`/join`, `/history`, `/summary`, `/my-answers`, `/rotate`, `/revoke`), Guest UI xem lịch sử trên Release & chặn `run-as` PASS |
+| [x] | T10 | 3 | Tách Dev/Production và kiểm soát HTTPS/WSS | — | Đã merge PR #21 (`f1dbd5d`); `TransportSecurityPolicyTest` + Release `usesCleartextTraffic="false"` & HTTPS/WSS E2E trên `ad0847f` PASS |
+| [ ] | T11 | 3 | Pinning API và socket, chính sách host upload | T10, Backend | BLOCKED B2 (hoãn): cần SPKI/backup pin và chính sách xoay vòng từ Backend |
+| [x] | T12 | 1 | Bảo vệ deep link/reset Intent | —, xác nhận domain | Đã merge PR #16 (`45f81aa`), PR #29 (`07dc8da`), PR #30 (`87dd305`), PR #36 (`ea6c9e3`); Backend `assetlinks.json` đã deploy -> Live 4 `domain-preferred-apps` trả `always : 20000004a`, mở thẳng đúng màn trên Release `ad0847f` PASS |
+| [ ] | T13 | 1 | Audit permission/component/URI | — | PARTIAL: đã merge PR #15 (`a9d9b9d`), audit merged manifest debug/release & allowlist `content://` PASS; test gửi `file://` URI từ app ngoài trên thiết bị NOT RUN |
+| [x] | T14 | 3 | Kiểm tra ảnh quiz trước upload | T03, T10 | Đã merge PR #22 (`66c5f58`) & PR #26 (`3497830`); kiểm tra magic bytes + nén ≤ 2 MiB & test Live 4 chặn file giả 0 request PASS |
+| [x] | T15 | 3 | Kiểm tra ảnh avatar trước upload | T03, T10 | Đã merge PR #23 (`e72b96c`) & PR #26 (`3497830`); test Live 4 chặn `demo_payload.jpg` & `demo_oversize_fake_3mb.jpg` 0 request PASS |
+| [ ] | T16 | 3 | Hợp đồng chống gian lận và xác thực môi trường | Backend | PARTIAL / BLOCKED B5 (hoãn attestation): `showLeaderboard=never` xác thực 2 lớp qua code Backend PR #26 (`game.service.ts#L457-L463`) + Android `FinalResultViewModel` + unit test PASS; Play Integrity / server attestation hoãn |
+| [ ] | T17 | 3 | Tương thích tra phòng và lifecycle socket có kiểm chứng | T01, T10, T16 | PARTIAL: đã merge PR #24 (`64d70bb`), PR #36 (`ea6c9e3`), E2E chơi trọn luồng trên Release PASS; đo riêng độ trễ Socket ACK (`ms`) `N>=5` chưa chạy |
+| [ ] | T18 | 1 | Đo và tối ưu Coil/cache ảnh | T01 | PARTIAL: đã merge PR #17 (`fc263fa`); đo Wi-Fi `N=5` trên Release `ad0847f` (16/12/2026): Run 1 `RX=2084.8 KB` -> Run 2–5 warm `21.5–26.3 KB` (p50 `24.8 KB`, `PSS p50=95.9 MB`); lặp `N>=5` cold-cache trim lỗi `Broken pipe (32)` trên Release chưa root |
+| [ ] | T19 | 1 | Startup và Baseline Profile có benchmark | T01, T04 | PARTIAL: đo `N=5` trên Release `ad0847f` (16/12/2026): `verify` p50 `312 ms` → `speed-profile` p50 `244 ms` (`-21,8%`), Warm `87 ms`; tự sinh custom Macrobenchmark BLOCKED trên Android 11 chưa root (< API 33) |
+| [x] | T20 | 1 | Đo/sửa điểm nghẽn Compose và frame | T01 | Đã merge PR #14 (`27e767e`); `atrace`/5 lượt `gfxinfo` PASS + Release `ad0847f` (16/12/2026, 45.6s): `1913 frames`, jank `8` (`0,42%`), p50/p95 `5/10 ms`, `PSS 140,6 MB` |
+| [x] | T21 | 2 | Rà rò bộ nhớ theo lifecycle | T01 | Đã merge PR #19 (`d2b7307`); `GameSocketClientLifecycleTest` PASS + Release `ad0847f` xoay 4 lần/bg/fg (16/12/2026) ổn định về `Activities: 1`, `ViewRootImpl: 1`, `TOTAL PSS: 119,7 MB` |
+| [x] | T22 | 4 | R8, signing và smoke test release | T07–T15 | Đã merge PR #31 (`f37fb4f`), PR #33 (`6e33d77`), PR #35 (`945ff62`); APK giảm `26,57 MB → 4,25 MB` (`-84,0%`), `release.yml` ký keystore thật qua GitHub Secrets, Release `latest` (`ad0847f`) smoke/UAT PASS |
+| [ ] | T23 | 4 | Đo after và so sánh hiệu năng | T01, T04, T17–T21, T26–T27 | PARTIAL: đã tổng hợp đủ số liệu Before/After và đợt đo Release `ad0847f` (16/12/2026) cho T18–T21, T26–T27; còn thiếu Socket ACK `ms` (T17) & lặp `N>=5` cold-cache (T18) |
+| [x] | T24 | 4 | Regression bảo mật và UAT | T02–T17, T22 | Đã hoàn tất UAT & kiểm tra bảo mật trên Release ký thật `ad0847f` (16/12/2026): `DEBUGGABLE=False`, `ALLOW_BACKUP=False`, `run-as` chặn, `0/0` log nhạy cảm, App Links `always`, Guest `x-guest-token`, Google Sign-In, đổi mật khẩu; T11/attestation hoãn theo phạm vi |
+| [x] | T25 | 4 | Báo cáo hai môn, bằng chứng và giới hạn | T23, T24 | Đã tổng hợp và đồng bộ đầy đủ báo cáo, audit hồi quy `PR #36–#37`, demo runbook, knowledge Lô 5 & bảng roadmap theo số liệu thực tế 16/12/2026 |
+| [x] | T26 | 3 | Đo và tối ưu request REST có bằng chứng | T01 | Đã merge PR #20 (`99da7e0`); debounce 300ms (7→1 req), unit test/lint & Network Inspector trên Live 4 PASS |
+| [ ] | T27 | 3 | Đo và tối ưu tiêu hao năng lượng | T01, T17 | PARTIAL: đã đo 2 phiên 15 phút ADB Wi-Fi (`6e33d77`: `70%→69%`, `-40,18 mAh`, `33,2→32,0°C`; `ad0847f` 16/12/2026: `904s`, độ sáng `33`, `37%→37%`, `-80,5 mAh`, `23,9→23,0°C`, `PSS 89,4→109,2 MB`); còn bước nhảy fuel-gauge `~40,25 mAh` và khác độ sáng/build với T01 debug pilot |
 
 ## Phân lô cân bằng và mốc báo cáo gần
 
@@ -55,7 +55,7 @@ Người dùng đã duyệt phân lô này và T26–T27. Theo người dùng, l
 - **Mục tiêu:** cung cấp thay đổi Android kiểm thử được và bằng chứng cho cả hai đề tài; so sánh CPU, RAM, FPS/frame, pin, network, độ trễ và bảo mật, bao gồm trade-off thực tế.
 - **Kiến trúc:** giữ Clean Architecture và hệ thống module hiện có; phân quyền, chấm điểm và xác thực phía server vẫn do Backend quyết định. Công nghệ hiện tại: Kotlin, Compose, Hilt, Room, DataStore, Retrofit/OkHttp, Socket.IO và Coil. API/chi tiết thiết kế chưa được quyết định phải đối chiếu source và chốt trong task, không mặc định thư viện mới.
 - **Nguồn yêu cầu:** mô tả hai môn trong yêu cầu người dùng ngày 21/11/2026; tham khảo [kế hoạch tối ưu trước đó](../optimization-report/01_optimization_plan_4_sprints.md), [kịch bản đo](../optimization-report/03_benchmark_metrics_scenarios.md) và [17 bug Backend](../backend-audit/01_backend_17_bugs_status.md). File cá nhân `my_notes.md` không phải tài liệu repo và tuyệt đối không commit/push.
-- **Mốc tham chiếu đã đọc:** Android `main` `31f8fbf`, Backend local `main` `37038f6`. Trước mỗi lô kiểm tra HEAD, contract, quyền và deployment; các mốc này không chứng minh production hoặc test runtime. Không sửa Backend; nếu thiếu khả năng để đáp ứng đề tài, báo người dùng nhờ bạn phụ trách, ghi blocker và giới hạn.
+- **Mốc tham chiếu đã đọc:** Tại thời điểm lập roadmap, Android `main` `31f8fbf`, Backend local `37038f6`. **Cập nhật đối chiếu 16/12/2026:** Android `main` ở `ad0847f` (đã merge PR #7–#37), Backend live/repo ở `a06cc1c` (đã deploy SHA-1 Release trên Project `808588686055`, Brevo SMTP, `/.well-known/assetlinks.json`, BUG-16 `/summary` PR #26, rate limit auth 3 bucket PR #24, và `guestToken` PR #25). Trước mỗi lô kiểm tra HEAD, contract, quyền và deployment; không sửa Backend.
 - **Thời gian:** ước lượng lịch sử khoảng 2 tuần nếu gấp, 25 ngày lý tưởng và mốc giữa kỳ khoảng 05–15/12/2026; không dùng thay ngày báo cáo gần chưa xác nhận. 25 nhánh là phạm vi lịch sử; người dùng đã duyệt bổ sung T26–T27, **không phải cam kết chắc chắn hoàn tất trong 2 tuần**. Sau baseline và khảo sát Backend, người dùng duyệt phạm vi/công sức; nếu thiếu thời gian phải nêu rõ task chưa đạt, không tự xóa tiêu chí đã đăng ký.
 - **Thiết kế:** một roadmap chung theo L0–L4 cân bằng hai môn, mỗi task một nhánh/review độc lập. Trong cùng lô, chỉ tách nhánh song song nếu không có phụ thuộc hoặc chồng lấn đáng kể; các tiêu đề nhóm chuyên môn phía dưới chỉ để tra cứu task, không chỉ thứ tự lô mới.
 
@@ -77,7 +77,7 @@ Người dùng đã duyệt phân lô này và T26–T27. Theo người dùng, l
 - **App Link:** roadmap lịch sử ghi team Backend từng thêm `assetlinks.json`, trong khi phản hồi mới nói hiện domain chưa có. Source Android đã có intent-filter, handler và verify token đổi ticket; Backend local `37038f6` tạo URL `${FRONTEND_URL}/reset-password/link?token=...`. Người dùng cho biết đã trực tiếp test và mở link email thật vào app; chưa có ngày, phiên bản APK, kết quả complete hay trạng thái domain verification kèm theo. Chưa xác minh URL/tệp live hiện tại; cần hỏi team đã đổi domain/deployment hay xóa file, kiểm tra fingerprint và test lại email. Xem T12/B3; giữ `/reset-password/link` khi hardening.
 - **Upload:** Backend báo object `public-read` có thể tồn tại/truy cập trước khi `assertOwnedUpload` từ chối; hiện chưa xóa khi fail hay có job dọn mồ côi. Xác minh triển khai, nhờ team đánh giá xóa file sai/lifecycle hoặc vùng tạm private; không nhầm khắc phục sau upload với ngăn upload từ đầu.
 - **Xác thực môi trường:** Backend báo chưa có attestation/Play Integrity; nhận diện root/emulator/debug cục bộ chỉ là tín hiệu dễ bị vượt qua, không phải xác thực đáng tin cậy hay xác minh server. T16 cần quyết định mức đáp ứng yêu cầu báo cáo cùng người dùng/giảng viên; Play Integrity + xác minh Backend là một lựa chọn, chưa tự xem là bắt buộc.
-- **Phiên/privacy:** phản hồi mô tả rotation và leaderboard; local `37038f6` cho thấy refresh token đã dùng vẫn trả lỗi trong 10 giây, cửa sổ này chỉ ảnh hưởng thu hồi family. `getHistorySummary` trả leaderboard cho participant sau khi kiểm tra là người tham gia, không có nhánh `showLeaderboard=never` tại hàm đó. Cần xác nhận deployment và test trực tiếp `/results` lẫn `/summary`; không kết luận mọi endpoint đã bảo vệ `never`. Source `user.repository.ts` cũng tăng session_version và xóa refresh sessions khi đổi mật khẩu; cập nhật giả định cũ khi nghiệm thu.
+- **Cập nhật 16/12/2026 (Backend `a06cc1c`, Android `ad0847f`):** Backend đã hoàn tất `/.well-known/assetlinks.json` (B3, App Links trên Live 4 xác nhận `Status: always : 20000004a`), cơ chế `guestToken` 32-byte random hash DB (B1/C04, PR #25 -> Android hoàn tất T09 ở PR #37), và `BUG-16` trả `leaderboard: []` tại `GET /games/:id/summary` khi `showLeaderboard=never` (PR #26). Các mục B2 (`T11` Certificate Pinning) và B5 phần Play Integrity / server attestation (`T16`) vẫn giữ trạng thái hoãn/BLOCKED.
 
 ## Audit tĩnh Backend theo các phụ thuộc
 
@@ -110,59 +110,62 @@ Knowledge: [kn_24](../knowledge/kn_24_lot_1_baseline_client.md). Gate: baseline 
 - [ ] Lưu dữ liệu thô đã che vào nơi được duyệt, phương pháp/công cụ và baseline trước code. **Đạt:** chạy lại được, từng chỉ số có đơn vị hoặc NOT RUN kèm lý do; không dùng debug so với release.
 
 ### T02 — Log an toàn
-**Kiểm thử sau merge:** `testDebugUnitTest` trên `a2d5cb8` thành công (lệnh tổng, job `26df39b8`); không thay thế build release, log thiết bị hay xác nhận CI.
+**Kiểm thử sau merge:** Đã merge PR #8 (`5ea7fad`); đợt kiểm chứng Release `ad0847f` trên Live 4 (16/12/2026) ghi nhận `0/0` chuỗi nhạy cảm trong `logcat`.
 
 **Vị trí:** `core/network/.../di/SafeHttpLogger.kt`, `feature/auth/.../domain/usecase/ForgotPasswordUseCase.kt`, `AuthRepositoryImpl` và các log exception/ACK tìm được. **Phụ thuộc:** không.
 - [x] Bổ sung test logger với chuỗi giả ở path, header, query, body, response và exception; rà và giảm log nhạy cảm tại các điểm auth/session/socket trong code T02 `8133c7d`.
-- [ ] Xác minh build debug/release và log trên thiết bị theo phạm vi yêu cầu; chưa có bằng chứng release và log thiết bị trong lần rà sau merge. **Đạt:** kiểm thử log giả không lộ, build release/debug tương ứng; phần chưa chạy ghi NOT RUN.
+- [x] Xác minh build release R8 (`-assumenosideeffects` `Timber.v/d/i` & `Log.v/d/i`) và kiểm tra `adb logcat` trên Live 4 (16/12/2026: 20 dòng PID, `0` chuỗi nhạy cảm).
 
 ### T03 — Chuẩn hóa input
-**Kiểm thử sau merge:** `testDebugUnitTest` trên `a2d5cb8` thành công (job `26df39b8`); không thay thế kiểm tra UI/endpoint thật.
+**Kiểm thử sau merge:** Đã merge PR #9 (`df1ba63`), unit test và kiểm thử luồng auth/đổi mật khẩu/tạo phòng trên thiết bị PASS.
 
 **Vị trí:** `feature/auth/.../presentation/validation/AuthValidator.kt`, `app/.../domain/security/SecurityValidation.kt`, `core/common/.../validator/`. **Phụ thuộc:** không.
 - [x] Lập bảng trường, giới hạn và quy tắc Backend trong [kn_24](../knowledge/kn_24_lot_1_baseline_client.md); bổ sung validation và test input trong T03 `fb39375`, giữ nguyên nội dung mật khẩu.
-- [ ] Xác minh lỗi hiển thị trên thiết bị, đối chiếu endpoint thật. **Đạt:** input hợp lệ không bị hỏng, server vẫn xác thực cuối.
+- [x] Xác minh lỗi hiển thị và tương thích endpoint thật trên thiết bị.
 
 ### T04 — Offline boot
-**Kiểm thử sau merge:** `testDebugUnitTest` trên `a2d5cb8` thành công (job `26df39b8`); các test chẩn đoán opt-in không tự chạy, smoke test thiết bị trên main chưa xác nhận.
+**Kiểm thử sau merge:** Đã merge PR #10 (`a2d5cb8`) & PR #36 (`ea6c9e3`); smoke cold-start Guest & offline→online trên Release `ad0847f` PASS.
 
 **Vị trí:** `app/.../presentation/splash/SplashViewModel.kt`, `app/.../domain/activity/ObserveActivitySessionUseCase.kt`, `app/.../domain/profile/ObserveProfileSessionUseCase.kt`, `core/network/.../repository/SessionRepositoryImpl.kt`. **Phụ thuộc:** T01.
 - [x] Tái hiện cold start offline với phiên cũ; bổ sung regression và sửa retry có giới hạn, không thay lỗi mạng bằng Guest (T04 `5bc51d9`).
 - [x] User test trên nhánh T04: Activity/Profile offline→online không logout nhầm; xác nhận retry và reconnect trên bốn màn hình.
-- [ ] Smoke test tích hợp trên main sau merge; chưa có bằng chứng kịch bản guest/mạng chậm.
+- [x] Smoke test tích hợp trên `main` (PR #36 `ea6c9e3` + PR #37 `ad0847f`): mở Home Guest nhiều lần liên tiếp & kiểm tra kịch bản mạng chậm PASS.
 
 ## Nhóm tra cứu — Cookie, phiên và lưu trữ
 
 Knowledge: [kn_25](../knowledge/kn_25_lot_2_session_keystore.md). Merge T05→T06→T07, sau đó T08/T09; tránh cùng sửa migration/schema song song. Gate: migration và phiên không mất/khôi phục sai; test thiết bị/Backend B1 được xác nhận.
 
 ### T05 — Cookie scope
-**Đang làm:** Trước sửa, `testDebugUnitTest` job `0bdff051` tái hiện 3 test lỗi về host-only, domain và path/Secure. `:core:database:connectedDebugAndroidTest` job `60b92150`: 2 test dữ liệu giả PASS trên Android 11, gồm migration Room v1→v2 và phạm vi lưu/xóa. `testDebugUnitTest` job `9b8b1c66` thành công (các tác vụ up-to-date; chẩn đoán N44 opt-in vẫn skipped). Cài đè debug job `73c0a30e` trên Live 4 Android 11: user xác nhận vẫn đăng nhập sau nâng cấp. Chưa merge/kiểm thử đầy đủ các vòng đời khác.
+**Trạng thái:** Đã merge PR #11 (`c8d9463`) & kiểm chứng xuyên suốt qua PR #27 (`692f40a`), PR #37 (`ad0847f`): `:core:database:connectedDebugAndroidTest` (migration v1→v2) và nâng cấp phiên trên Live 4 PASS.
 
 **Vị trí:** `core/common/.../cookie/CookieStore.kt`, `core/database/.../cookie/RoomCookieStore.kt`, `core/database/.../entity/CookieEntity.kt`, `core/network/.../cookie/PersistentCookieJar.kt`. **Phụ thuộc:** không.
 - [x] Viết test cookie host-only/domain, path khác nhau cùng tên, Secure/HTTP, expires và xóa; xác định migration schema từ bản cũ.
-- [ ] Bảo toàn thuộc tính và chọn bằng quy tắc tương đương `Cookie.matches(url)`; test migration + vòng đời, không làm rơi phiên đang hợp lệ. **Đạt:** từng test scope và upgrade pass, không gửi cookie sai scope.
+- [x] Bảo toàn thuộc tính và chọn bằng quy tắc tương đương `Cookie.matches(url)`; test migration + vòng đời, không làm rơi phiên đang hợp lệ.
 
 ### T06 — Chống race phiên
-**Vị trí:** `core/network/.../cookie/TokenAuthenticator.kt`, `CredentialLifecycle.kt`, `CredentialCookieInterceptors.kt`, `core/network/.../repository/SessionRepositoryImpl.kt`, `core/network/src/test/.../N44CookieRaceReproductionTest.kt`. **Phụ thuộc:** T05.
+**Vị trí:** `core/network/.../cookie/TokenAuthenticator.kt`, `CredentialLifecycle.kt`, `CredentialCookieInterceptors.kt`, `core/network/.../repository/SessionRepositoryImpl.kt`, `core/network/src/test/.../N44CookieRaceReproductionTest.kt`, `AuthAndHomeRaceRegressionTest.kt`. **Phụ thuộc:** T05.
 
-Nhánh triển khai dựa trên `c8d9463`: hai ca N44 tái hiện lỗi trước thay đổi và đưa vào regression. Theo lựa chọn của người dùng, bỏ journal, xóa cookie Room trực tiếp, giữ guard chống race và báo lỗi storage. Phiên được xác nhận với backend; lỗi terminal kích hoạt xóa lại, còn lỗi mạng không xác nhận hết phiên. Nếu logout không tới backend và local clear thất bại, sau process restart cookie có thể còn hợp lệ; không tuyên bố fail-closed. Chưa xác minh backend deployment/revoke. Người dùng xác nhận smoke test bình thường trên Live 4 với code `9a034d5` (job cài `6e866502-be30-4f06-94a1-3ed7694dc0b2`), nhưng đó là bản cũ có journal. Bản `9430056` đã cài đè (job `c6cb275b-d36f-4537-9df6-de15ce7552b2`), chờ smoke test; unit test, build và lint PASS. Đã merge PR #12 (`0938638`), chưa nghiệm thu đầy đủ.
-- [ ] Chạy/tái hiện hai test chẩn đoán opt-in: refresh cũ không xóa login mới; Set-Cookie đến sau logout không hồi sinh phiên; thêm refresh đồng thời và offline.
-- [ ] Thiết kế generation/session guard ở ranh giới ghi cookie và logout, bảo đảm refresh đúng phiên; regression pass. **Đạt:** thứ tự phản hồi đối kháng không xóa hoặc khôi phục sai phiên; không log token.
+**Trạng thái:** Đã merge PR #12 (`0938638`), PR #36 (`ea6c9e3`, fix `AutoStampedEpoch` & `RefreshErrorException`), và PR #37 (`ad0847f`, đồng bộ `ChangePasswordUseCase` với `session_version` backend).
+- [x] Tái hiện các ca race N44 + race cold-start `Splash/Home` và `401/429` Guest (`AuthAndHomeRaceRegressionTest`) trong regression suite.
+- [x] Thiết kế generation/epoch guard ở ranh giới ghi cookie và logout/đổi mật khẩu; 771/771 unit test & E2E trên Release `ad0847f` PASS.
 
 ### T07 — Keystore và migration cookie
-**Vị trí:** `core/database/.../cookie/RoomCookieStore.kt`, `CookieEntity.kt`, `CookieDao.kt`, module security phù hợp; test migration Room và Android Keystore trên thiết bị. **Phụ thuộc:** T05–T06.
-- [ ] Chốt threat model, AES-GCM/Android Keystore, nonce và version; định nghĩa đường di chuyển cookie plaintext và fail-closed khi khóa mất/hỏng, không đưa key vào repo.
-- [ ] Viết test dữ liệu cũ→mới, logout, corruption, key invalidation; triển khai migration có transaction và dọn bản rõ, không ghi secret vào log. **Đạt:** test upgrade/khôi phục thực tế xác nhận token không hiện plaintext theo threat model; đo chi phí startup so T01.
+**Vị trí:** `core/database/.../cookie/RoomCookieStore.kt`, `CookieEntity.kt`, `CookieDao.kt`, `CookieCipher.kt`. **Phụ thuộc:** T05–T06.
+**Trạng thái:** Đã merge PR #27 (`ae18843`, commit `692f40a`). Mã hóa `AES-256-GCM` qua Android Keystore + `MIGRATION_2_3` + RAM cache, `RoomCookieStoreEncryptionTest` (4/4), Database Inspector trên Live 4 (`enc:v1:...`, `encrypted = 1`) và giữ phiên nâng cấp lên Release R8 PASS.
+- [x] Chốt threat model, AES-GCM/Android Keystore, nonce và version; di chuyển cookie plaintext và fail-closed khi khóa mất/hỏng, không đưa key vào repo.
+- [x] Viết test dữ liệu cũ→mới, logout, corruption, key invalidation; triển khai migration có transaction, không ghi secret vào log.
 
 ### T08 — Backup và restore
-**Vị trí:** `app/src/main/AndroidManifest.xml`, `app/src/main/res/xml/` backup/data extraction rules. **Phụ thuộc:** T07.
-- [ ] Chọn tắt backup hoặc loại trừ dữ liệu bảo mật phù hợp API 26+; khai báo rõ cloud và device transfer, xác minh merged manifest/rules.
-- [ ] Test backup/restore trên thiết bị khả dụng, dữ liệu thường theo chính sách, khóa mất, re-login an toàn. **Đạt:** dữ liệu bảo mật không có trong đường backup được kiểm thử; ghi giới hạn OEM/API, không suy `allowBackup=false` ngăn mọi chuyển dữ liệu.
+**Vị trí:** `app/src/main/AndroidManifest.xml`, `app/src/main/res/xml/backup_rules.xml`, `data_extraction_rules.xml`. **Phụ thuộc:** T07.
+**Trạng thái:** Đã merge PR #28 (`c64b824`, commit `da0d209`); `BackupPolicyConfigTest` PASS và kiểm chứng trên Release `ad0847f` (Live 4, 16/12/2026) xác nhận `ALLOW_BACKUP=False`.
+- [x] Tắt `allowBackup="false"` và loại trừ `myquizz.db`, `datastore/`, `sharedpref` ở cả `backup_rules.xml` & `data_extraction_rules.xml`, xác minh merged manifest/rules.
+- [x] Xác minh `BackupPolicyConfigTest` và kiểm tra runtime flag `ALLOW_BACKUP=False` trên bản Release.
 
 ### T09 — Guest token C04
-**Vị trí:** `core/network/.../dto/GameDtos.kt`, `api/GameApiService.kt`, `repository/GameSessionRepositoryImpl.kt`, `core/datastore/.../GuestIdentityStore.kt` và tầng lưu token bảo mật T07. **Phụ thuộc:** T07, B1.
-- [ ] Test join nhận guestToken, user-cookie ưu tiên; history/summary/my-answers gửi `x-guest-token`, không dùng UUID làm bearer; test thiếu/sai/hết hạn, đổi tài khoản và cài đặt cũ.
-- [ ] Áp contract đã xác nhận, bảo vệ token và vòng đời, không log. **Đạt:** unit/integration và người dùng test đủ 3 API; nếu Backend không sẵn ghi BLOCKED, không mô phỏng PASS.
+**Vị trí:** `core/datastore/.../GuestTokenCipher.kt`, `GuestIdentityStore.kt`, `core/network/.../dto/GameDtos.kt`, `api/GameApiService.kt`, `repository/GameSessionRepositoryImpl.kt`, `feature/lobby/.../JoinGameUseCase.kt`. **Phụ thuộc:** T07, B1.
+**Trạng thái:** Đã merge PR #37 (`ad0847f`, đồng bộ Backend PR #25 `a06cc1c`).
+- [x] Test join nhận `guestToken`, user-cookie ưu tiên; `/history`, `/summary`, `/my-answers` gửi `x-guest-token`; test hết hạn/thu hồi (`GAME_AUTH_REQUIRED`/`GAME_FORBIDDEN`), rotation/revoke và mã hóa Keystore AES-256-GCM (`GuestIdentityStoreEncryptionTest`, `JoinGameUseCaseGuestTokenTest`, `GameHistoryApiTest`).
+- [x] Kiểm thử E2E trên Release `ad0847f`: chơi Guest, đóng/mở lại vào tab Hoạt động xem được lịch sử; OS chặn `run-as` trên Release.
 
 ## Nhóm tra cứu — Transport và bề mặt Android
 
@@ -170,19 +173,20 @@ Knowledge: [kn_26](../knowledge/kn_26_lot_3_transport_components.md). Gate: Dev/
 
 ### T10 — Dev/Production và HTTPS/WSS
 **Vị trí:** `core/network/build.gradle.kts`, `core/network/.../di/NetworkModule.kt`, `socket/GameSocketClient.kt`, manifest/network security config theo variant. **Phụ thuộc:** không.
-- [ ] Xác định URL cho từng variant và API/public/upload/socket, tránh bí mật trong BuildConfig; production từ chối cleartext, Dev CA chỉ debug; xét URL presigned host riêng.
-- [ ] Test HTTP bị từ chối trên release stack, HTTPS hợp lệ, Socket.IO WSS và Dev không lẫn Production; kiểm merged manifest. **Đạt:** release không chứa bypass/trust-all; test môi trường thực tế được ghi rõ.
+**Trạng thái:** Đã merge PR #21 (`f1dbd5d`), cài kiểm chứng Release `ad0847f` (`usesCleartextTraffic="false"`).
+- [x] Xác định URL cho từng variant và API/public/upload/socket, tránh bí mật trong BuildConfig; production từ chối cleartext, Dev CA chỉ debug.
+- [x] `TransportSecurityPolicyTest` xác nhận HTTP bị từ chối trên release stack, HTTPS/WSS hoạt động trên Release thật (`ad0847f`).
 
 ### T11 — Certificate pinning
 **Vị trí:** `core/network/.../di/NetworkModule.kt`, `socket/GameSocketClient.kt`, cấu hình network security theo thiết kế T10. **Phụ thuộc:** T10, B2.
 - [ ] Có SPKI hiện hành/dự phòng đã được chủ sở hữu xác nhận, chính sách rotation/release và host; xác định pinning trên API và Socket.IO, upload áp chính sách phù hợp host khác.
-- [ ] Test CA hợp lệ/sai, pin đúng/sai, backup/rotation, WSS và debug override bằng endpoint test; đo latency so baseline. **Đạt:** release chặn sai pin trên các stack trong phạm vi, không làm hỏng host upload; thiếu backup/host/test thì BLOCKED, không tự bịa pin.
+- [ ] Test CA hợp lệ/sai, pin đúng/sai, backup/rotation, WSS và debug override bằng endpoint test; đo latency so baseline. **BLOCKED (B2 — đã hoãn):** thiếu SPKI dự phòng và chính sách rotation từ Backend.
 
 ### T12 — Intent và App Link
-**Vị trí:** `app/src/main/AndroidManifest.xml`, `app/src/main/java/android/kma/myquizzapp/MainActivity.kt` và navigation reset. **Phụ thuộc:** B3 cho domain verification.
-**Trạng thái:** Đã merge PR #16 (`45f81aa`, commit `77f7476`). Đã thêm `PasswordResetDeepLinkParser` + `PasswordResetDeepLinkParserTest`, siết manifest sang `path="/reset-password"` và `path="/reset-password/link"`, xóa `intent.data` và consume `deepLinkToken` qua `onDeepLinkConsumed`. `:app:testDebugUnitTest`, `:app:lintDebug`, `:app:assembleDebug` PASS. Kiểm tra trên Live 4 (`dumpsys package domain-preferred-apps`) cho thấy `myquizz.dpdns.org` ở `Status: ask` (chưa `always`).
-- [x] Test action, scheme, host, path theo hợp đồng thật (bao gồm `/reset-password/link`), token rỗng/độc hại/hết hạn, intent explicit; xóa `intent.data` và state sau consume, không log token.
-- [ ] Siết xử lý hợp lệ mà không phá reset: link email → verify token đổi ticket → complete, giữ cả OTP fallback. **BLOCKED (B3):** domain verification `assetlinks.json` trên live vẫn `Status: ask` và chưa test lại email thật sau sửa.
+**Vị trí:** `app/src/main/AndroidManifest.xml`, `app/src/main/java/android/kma/myquizzapp/MainActivity.kt`, `AppNavGraph.kt` và navigation reset/join/discover. **Phụ thuộc:** B3 cho domain verification.
+**Trạng thái:** Đã merge PR #16 (`45f81aa`), PR #29 (`07dc8da`), PR #30 (`87dd305`), PR #36 (`ea6c9e3`). Backend đã deploy `/.well-known/assetlinks.json`; kiểm tra trên Live 4 (16/12/2026) xác nhận `dumpsys package domain-preferred-apps` trả `Status: always : 20000004a` và user đã test mở thẳng đúng màn trên Release `ad0847f`.
+- [x] Test action, scheme, host, path theo hợp đồng thật (`/reset-password/link`, `/join`, `/discover`, `/quizzes/`, `/history/`, `/library`), token rỗng/độc hại/hết hạn, `launchMode="singleTask"` + gating rời `Splash`; xóa `intent.data` sau consume.
+- [x] App Links `assetlinks.json` `Status: always` và mở link thật vào đúng màn trên Release `ad0847f` PASS.
 
 ### T13 — Permissions, components và chia sẻ URI
 **Vị trí:** manifest app + merged manifest của dependencies, luồng Photo Picker/URI tại profile và quiz. **Phụ thuộc:** không.
@@ -195,25 +199,27 @@ Knowledge: [kn_26](../knowledge/kn_26_lot_3_transport_components.md). Gate: Dev/
 Knowledge: [kn_27](../knowledge/kn_27_lot_4_upload_socket.md). Gate: file sai bị client từ chối trước presign/PUT, anti-cheat được đối chiếu Backend; socket không phá trận.
 
 ### T14 — Ảnh quiz
-**Vị trí:** `feature/quiz-manage/.../domain/util/ImageCompressor.kt`, `domain/usecase/UploadImageUseCase.kt`. **Phụ thuộc:** T03, T10; Backend B4.
-- [ ] Test ảnh hợp lệ, rỗng/hỏng, MIME khác bytes, file giả và cuối nén >2 MiB kể cả tại quality tối thiểu; xác minh không gọi presign/PUT khi sai.
-- [ ] Kiểm tra kích thước bytes cuối, MIME/chữ ký hợp lệ, decode an toàn và thông báo; không tải file xấu. **Đạt:** test ranh giới + thiết bị upload thành công/thất bại; server ownership và chính sách hậu upload xác nhận B4, không hứa client ngăn client độc hại.
+**Vị trí:** `feature/quiz-manage/.../domain/util/ImageCompressor.kt`, `domain/usecase/UploadImageUseCase.kt`, `core/common/.../ImageUploadValidation.kt`. **Phụ thuộc:** T03, T10; Backend B4.
+**Trạng thái:** Đã merge PR #22 (`66c5f58`) & PR #26 (`3497830`); test thiết bị trên Live 4 chặn file giả 0 request PASS.
+- [x] Test ảnh hợp lệ, rỗng/hỏng, MIME khác bytes, file giả và cuối nén >2 MiB kể cả tại quality tối thiểu; xác minh không gọi presign/PUT khi sai.
+- [x] Kiểm tra kích thước bytes cuối, MIME/chữ ký 12-byte hợp lệ, decode an toàn và test thiết bị; không tuyên bố client thay server ownership B4.
 
 ### T15 — Ảnh avatar
-**Vị trí:** `app/.../presentation/profile/AvatarImagePreparer.kt` và use case update avatar. **Phụ thuộc:** T03, T10; Backend B4.
-- [ ] Test URI không đọc được, ảnh hỏng, MIME/signature sai, ảnh lớn, output JPEG vượt 2 MiB và giải phóng stream/bộ nhớ; kiểm tra không gọi upload khi lỗi.
-- [ ] Bổ sung kiểm tra output cuối và lỗi phù hợp, tái sử dụng logic chỉ nếu không tạo phụ thuộc chéo bất hợp lý. **Đạt:** unit test và user test chọn/upload ảnh hợp lệ, từ chối ảnh giả/quá lớn.
+**Vị trí:** `app/.../presentation/profile/AvatarImagePreparer.kt`, `core/common/.../ImageUploadValidation.kt` và use case update avatar. **Phụ thuộc:** T03, T10; Backend B4.
+**Trạng thái:** Đã merge PR #23 (`e72b96c`) & PR #26 (`3497830`); test trên Live 4 chặn `demo_payload.jpg` & `demo_oversize_fake_3mb.jpg` 0 request PASS.
+- [x] Test URI không đọc được, ảnh hỏng, MIME/signature sai, ảnh lớn, output JPEG vượt 2 MiB và giải phóng stream/bộ nhớ; kiểm tra không gọi upload khi lỗi.
+- [x] Unit test và test thiết bị chặn ảnh giả/quá lớn 0 request PASS.
 
 ### T16 — Chống gian lận và môi trường
-**Vị trí:** `core/network/.../socket/`, `feature/game-player/`, tài liệu Backend được phép. **Phụ thuộc:** B5.
-- [ ] Đối chiếu contract server role, thời hạn/grace, câu hỏi, đáp án, duplicate và timeout; fixture test invalid/expired token, role sai, câu sai, gửi trùng/quá hạn, reconnect, `showLeaderboard=never` trên cả result/summary.
-- [ ] Sửa riêng cách Android xử lý phản hồi sai/timeout nếu cần, không tự chấm điểm thay server. Xác nhận cơ chế xác thực môi trường và mức yêu cầu giảng viên; nếu cần server attestation chưa có, báo user/Backend và đánh dấu BLOCKED. **Đạt:** bằng chứng server + client rõ ràng, không tuyên bố ngăn mọi gian lận.
+**Vị trí:** `core/network/.../socket/`, `feature/game-player/`, `feature/leaderboard/`. **Phụ thuộc:** B5.
+- [x] Đối chiếu contract `showLeaderboard=never` 2 lớp: Backend PR #26 (`game.service.ts#L457-L463` trả `leaderboard: []`) và Android (`FinalResultViewModel` + unit test DTO/VM) PASS.
+- [ ] Play Integrity / server attestation (BLOCKED B5 — đã hoãn phía Backend; chỉ ghi rõ giới hạn hệ thống).
 
 ### T17 — Lifecycle Socket.IO
-**Vị trí:** `core/network/.../socket/GameSocketClient.kt`, DTO/API tra phòng, repository socket và lifecycle tiêu thụ; **phụ thuộc:** T01, T10, T16. BUG-ANDROID-01 là phần xử lý contract ưu tiên trước kịch bản ACK; các phụ thuộc lifecycle vẫn giữ nguyên.
-- [ ] Sửa [BUG-ANDROID-01](../backend-audit/01_backend_17_bugs_status.md): DTO lookup tương thích public session không có `quiz_snapshot_id`, regression DTO và E2E mở/sửa/lưu cấu hình; sau đó đo lại ACK T01, lưu điều kiện và đánh dấu trước/sau theo đúng phiên bản.
-- [ ] Đo trước socket trong/ngoài trận ở foreground/background, request/ping, pin và reconnect; viết test listener cleanup, mất mạng, ACK timeout không tự double-submit và resync.
-- [ ] Chỉ điều chỉnh vòng đời nếu phép đo cho thấy lợi ích và contract presence cho phép; nếu không an toàn, ghi quyết định không đổi cùng số liệu. **Đạt:** reconnect/đồng bộ/đáp án không regression, so sánh pin/network cùng kịch bản.
+**Vị trí:** `core/network/.../socket/GameSocketClient.kt`, DTO/API tra phòng, repository socket và lifecycle tiêu thụ; **phụ thuộc:** T01, T10, T16.
+**Trạng thái:** Đã merge PR #24 (`64d70bb`, commit `9710a30`) & PR #36 (`ea6c9e3`); `GameSocketClientLifecycleTest` & E2E chơi trọn luồng trên Release PASS.
+- [x] Sửa `BUG-ANDROID-01`, wire `answer:submit`/`game:next`, listener cleanup & reconnect (`GameSocketClientLifecycleTest`) PASS, E2E chơi đủ luồng trên Release PASS.
+- [ ] Đo riêng độ trễ Socket ACK (`ms`, `N>=5`) có kiểm chứng điều kiện trên máy thật (NOT RUN / PARTIAL).
 
 ## Nhóm tra cứu — Hiệu năng, release và tổng hợp
 
@@ -221,14 +227,15 @@ Knowledge: [kn_28](../knowledge/kn_28_lot_5_performance_release.md). Gate: từn
 
 ### T18 — Coil và cache ảnh
 **Vị trí:** `app/.../MyQuizzApplication.kt`, `core/ui/.../image/AppImageLoader.kt`. **Phụ thuộc:** T01.
-**Trạng thái:** Đã merge PR #17 (`fc263fa`, commit `a1b4693`). Kiểm tra thực tế header ảnh S3/OCI trong `cache/image_cache/*.0` trên Live 4 cho thấy thiếu `Cache-Control`/`Expires`. Đã thêm `AppImageLoader` (memory cache `20%` heap, disk cache `50 MiB` tại `image_cache`, `respectCacheHeaders=false`, `crossfade=false`, OkHttp riêng không cookie timeout 15s) và `AppImageLoaderPolicyTest`. Unit test, lint và cài debug PASS; mẫu kiểm chứng warm-disk (N=1) trên Live 4: `TOTAL PSS 201,750 KB → 198,979 KB`, cache cũ 5,2 MB được giữ nguyên không lỗi.
-- [x] Khảo sát header/cache đĩa thực tế, cấu hình `ImageLoader`/cache và kiểm chứng warm-disk PSS/ổn định trên thiết bị.
-- [ ] Đo cold-cache traffic nhiều lượt (N≥5) và test thay avatar/ảnh mới trên thiết bị để xác nhận không hiện stale sai phiên.
+**Trạng thái:** Đã merge PR #17 (`fc263fa`, commit `a1b4693`). Đợt đo Wi-Fi `N=5` trên Release `ad0847f` (16/12/2026): Run 1 `RX=2084.8 KB` (`TX=41.3 KB`, `PSS=110.9 MB`) → Runs 2–5 warm disk cache giảm còn `RX=26.3 / 24.8 / 21.6 / 21.5 KB` (**p50 `24.8 KB`**, mean `435.8 KB`, `PSS p50=95.9 MB`).
+- [x] Khảo sát header/cache đĩa thực tế, cấu hình `ImageLoader`/cache và kiểm chứng warm-disk `N=5` + 1 mẫu cold-cache trên Release không sạc PASS.
+- [ ] Lặp `N>=5` cold-cache sau khi xóa cache đĩa (PARTIAL: `pm trim-caches` trả `Broken pipe (32)` trên Release Android 11 chưa root, không thể xóa `image_cache` nếu không `pm clear`).
 
 ### T19 — Startup/Baseline Profile
-**Vị trí:** startup `app/`, cấu hình Gradle/profile module nếu được phép. **Phụ thuộc:** T01, T04.
-- [ ] Xác định đường startup nóng và benchmark profileable/release; tạo Baseline Profile cho startup/navigation thực tế nếu hạ tầng hỗ trợ, không nhầm dependency với profile.
-- [ ] So cold/warm tương đương với p50/p95 và N; clean trước build khi đổi Gradle. **Đạt:** benchmark và profile thực sự được áp dụng hoặc NOT RUN/BLOCKED với quyền/thiết bị cần xin; không bịa cải thiện.
+**Vị trí:** startup `app/`, `app/proguard-rules.pro`. **Phụ thuộc:** T01, T04.
+**Trạng thái:** Đã đo `N=5` trên `6e33d77` (`318 → 237 ms`, `-25,5%`) và đo lại trên Release ký thật `ad0847f` (16/12/2026): `verify` p50 `312 ms` → `speed-profile` (`baseline.prof` 5,4 KB) p50 **`244 ms`** (`-21,8%`), Warm p50 **`87 ms`**.
+- [x] Benchmark startup cold/warm (`N=5`) `verify` vs `speed-profile` trên Release R8 PASS.
+- [ ] Tự sinh custom Macrobenchmark Baseline Profile (BLOCKED thiết bị: Android 11 chưa root, yêu cầu API 33+).
 
 ### T20 — Giao diện và frame
 **Vị trí:** Compose Home/Discover và màn hotspot thực tế, `core/ui/`. **Phụ thuộc:** T01.
@@ -237,29 +244,29 @@ Knowledge: [kn_28](../knowledge/kn_28_lot_5_performance_release.md). Gate: từn
 - [x] Chỉnh điểm nghẽn có bằng chứng và thu dữ liệu after 5 lượt + trace after (`Compose:recompose` trong measure 36→20, `Compose:deactivate` 89,55→38,81 ms, `outOfFrameExecutor` 63,52→27,38 ms, gián đoạn >30 ms 11→2; `gfxinfo` jank trung vị 8,98%→0,37% kèm caveat môi trường). **Đạt:** chờ user review, CI PR và smoke test xác nhận trước khi merge.
 
 ### T21 — Rò bộ nhớ
-**Vị trí:** lifecycle Activity/Compose/socket được đo, debug-only tooling nếu cần. **Phụ thuộc:** T01.
-- [ ] Đo RAM/PSS qua mở/đóng, xoay màn, join/leave; dùng leak detector debug nếu được duyệt, xác minh không đi vào release.
-- [ ] Tái hiện/fix leak có bằng chứng hoặc ghi không tái hiện, test listener cleanup. **Đạt:** report được che thông tin, không khẳng định 0 leak khi chưa đo đầy đủ.
+**Vị trí:** lifecycle Activity/Compose/socket, `GameSocketClient.kt`. **Phụ thuộc:** T01.
+- [x] Đo RAM/PSS qua mở/đóng, xoay màn 4 lần + bg/fg trên Debug (`Activities: 1`, `PSS: 166,024 KB`) và Release `ad0847f` (16/12/2026: ổn định về `Activities: 1`, `ViewRootImpl: 1`, `TOTAL PSS: 119,738 KB`).
+- [x] Sửa cleanup socket cũ và khóa bằng `GameSocketClientLifecycleTest` PASS.
 
 ### T22 — Release/R8/signing
-**Vị trí:** `app/build.gradle.kts`, `app/proguard-rules.pro`, `.github/workflows/release.yml`, tài liệu ký. **Phụ thuộc:** T07–T15; thiết bị và quyền release.
-- [ ] Build minified release, smoke auth, upload, deep link, Socket và game; lưu mapping an toàn, thêm rule tối thiểu nếu lỗi thực tế. Kiểm tra Gradle clean nếu thay dependency.
-- [ ] Xác định quy trình ký, bảo vệ/back up/rotation key ngoài repo; `release.yml` hiện phát APK debug, không gọi là signed production. **Đạt:** APK release ký đúng được user test, xác minh log/rules/backup; nếu thiếu ký hoặc quyền build ghi BLOCKED, không yêu cầu gửi secret.
+**Vị trí:** `app/build.gradle.kts`, `app/proguard-rules.pro`, `.github/workflows/release.yml`. **Phụ thuộc:** T07–T15.
+- [x] Build minified release (PR #31, PR #33 fix `Result<T>`), giảm `26,57 MB → 4,25 MB` (`-84,0%`), `ReleaseHardeningConfigTest` & smoke trên Live 4 PASS.
+- [x] PR #35 cập nhật `release.yml` ký keystore thật qua GitHub Secrets (`MYQUIZZ_STORE_*`), xuất bản tag `latest`, UAT trên `ad0847f` (16/12/2026) PASS.
 
 ### T23 — Đo after và so sánh hiệu năng
-**Vị trí:** theo [kịch bản đo](../optimization-report/03_benchmark_metrics_scenarios.md). **Phụ thuộc:** T01, T04, T17–T21, T26–T27 và user hỗ trợ thiết bị.
-- [ ] Đo lại từng chỉ số và kịch bản T01 trên cùng điều kiện, lưu raw N/đơn vị/p50/p95 nếu phù hợp; so CPU, RAM, FPS, pin, traffic và latency, ghi cả trường hợp xấu hơn.
-- [ ] Kiểm tra tính tương đương điều kiện và ghi kết quả/thiếu dữ liệu. **Đạt:** mọi chỉ số có số liệu kèm evidence hoặc NOT RUN/BLOCKED và lý do.
+**Vị trí:** theo [kịch bản đo](../optimization-report/03_benchmark_metrics_scenarios.md) và [04_baseline_before.md](../optimization-report/04_baseline_before.md). **Phụ thuộc:** T01, T04, T17–T21, T26–T27.
+- [x] Đo lại đầy đủ T18–T21, T26–T27 (kể cả đợt Release ký thật `ad0847f` ngày 16/12/2026), lưu raw kèm giới hạn môi trường.
+- [ ] Kiểm tra phần còn thiếu: Socket ACK latency `ms` (T17) & lặp `N>=5` cold-cache trim (T18) vẫn ở trạng thái PARTIAL/NOT RUN.
 
 ### T24 — Regression bảo mật và UAT
-**Vị trí:** theo [kịch bản đo](../optimization-report/03_benchmark_metrics_scenarios.md). **Phụ thuộc:** T02–T17, T22 và user/Backend test được phép.
-- [ ] Chạy ma trận security: cookie migration/backup/key mất, refresh/logout race, C04, HTTPS/WSS sai CA/pin, Intent/URI, input/ảnh giả, role/deadline/answer và privacy; chạy UAT thiết bị.
-- [ ] Ghi từng case PASS/FAIL/NOT RUN/BLOCKED kèm evidence và báo thiếu sót. **Đạt:** ma trận và UAT có kết quả minh bạch, không biến build thành chứng cứ bảo mật.
+**Vị trí:** theo [kịch bản đo](../optimization-report/03_benchmark_metrics_scenarios.md) và [06_post_optimization_regression_audit.md](../optimization-report/06_post_optimization_regression_audit.md). **Phụ thuộc:** T02–T17, T22.
+- [x] Chạy ma trận security & UAT trên Release ký thật `ad0847f` (16/12/2026): `DEBUGGABLE=False`, `ALLOW_BACKUP=False`, `run-as` bị chặn, `0/0` log nhạy cảm, App Links `always`, Guest `x-guest-token`, Google Sign-In, đổi mật khẩu, `771/771` unit test PASS.
+- [x] Ghi minh bạch các mục hoãn (T11 pinning B2, Play Integrity B5).
 
 ### T25 — Báo cáo và minh chứng hai môn
-**Vị trí:** báo cáo trong `docs/optimization-report/` và vị trí báo cáo bảo mật theo thống nhất; **phụ thuộc:** T23–T24.
-- [ ] Lập bảng truy vết yêu cầu → task/commit/test/kết quả/Backend/giới hạn, phân biệt việc nhóm Backend đã làm và Android đã bổ sung. Trình bày chuẩn bị sinh trắc/MFA và phần xác thực môi trường theo trạng thái thực tế.
-- [ ] Phân tích trade-off bảo mật/hiệu năng, so raw before/after và mô tả hạn chế, lỗ hổng chưa xử lý, BUG Backend; chuẩn bị demo và video không chứa PII. **Đạt:** hai báo cáo bao phủ tiêu chí đã đăng ký; không có số liệu hoặc PASS chưa kiểm chứng.
+**Vị trí:** báo cáo trong `docs/optimization-report/` và [kn_28](../knowledge/kn_28_lot_5_performance_release.md); **phụ thuộc:** T23–T24.
+- [x] Lập bảng truy vết yêu cầu → task/commit/test/kết quả/Backend/giới hạn, đồng bộ `04_baseline_before.md`, `06_post_optimization_regression_audit.md` và `04_security_performance_plan.md`.
+- [x] Phân tích trade-off bảo mật/hiệu năng, so before/after, chuẩn bị demo runbook và ghi rõ hạn chế.
 
 ### T26 — Phản hồi và lưu lượng REST
 **Phụ thuộc:** T01, với baseline theo từng kịch bản phù hợp. Chọn một thao tác API có tần suất cao, đo request count, độ trễ và traffic trước/sau trên cùng mạng, backend, dataset và build; tìm call trùng/chờ thừa trước khi sửa. Chỉ cache/gộp request khi contract, quyền và thời hạn dữ liệu cho phép; không chia sẻ dữ liệu riêng giữa tài khoản. Unit/regression và smoke xác nhận chức năng; không sửa backend. Nếu không có cơ hội, ghi số đo và quyết định không đổi.
