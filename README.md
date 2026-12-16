@@ -44,17 +44,6 @@ Xây dựng bằng **Kotlin + Jetpack Compose + Clean Architecture 14 module**, 
 
 ---
 
-## Mục lục
-
-1. [Tính năng chính](#tính-năng-chính)
-2. [Điểm nổi bật về Hiệu năng & Bảo mật](#điểm-nổi-bật-về-hiệu-năng--bảo-mật)
-3. [Công nghệ & Kiến trúc](#công-nghệ--kiến-trúc)
-4. [Cây thư mục 14 Module](#cây-thư-mục-14-module)
-5. [Cài đặt, Build & Kiểm thử](#cài-đặt-build--kiểm-thử)
-6. [Phạm vi & Tài liệu tham khảo](#phạm-vi--tài-liệu-tham-khảo)
-
----
-
 ## Tính năng chính
 
 - **Xác thực & Quản lý phiên linh hoạt:**
