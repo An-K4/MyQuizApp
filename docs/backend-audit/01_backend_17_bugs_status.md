@@ -13,8 +13,8 @@
 > **Đối chiếu từng phần 21/11/2026:** backend `37038f6`, Android `35d6bfd`. Bảng dưới giữ các đánh giá bàn giao; nhãn không đồng nghĩa đã nghiệm thu E2E. Các mô tả chi tiết bên dưới là ghi nhận lịch sử, không tự động phản ánh baseline này. Không tổng hợp số bug đã đóng khi chưa đối chiếu/test đủ mọi nhánh.
 > - **BUG-05 và BUG-08:** ghi chú ban đầu kết luận đã fix hoàn toàn là không phù hợp với mã ở baseline; xem các dòng tương ứng.
 > - **BUG-13:** có mã phục hồi nhưng còn chờ E2E.
-> - **C04:** backend cấp `guestToken` có chữ ký và đọc `x-guest-token`; Android chưa lưu token và vẫn gửi `x-guest-id` ở history, summary và my-answers.
-> - **Rủi ro privacy cần xác minh:** `getResults` chặn `showLeaderboard=never` với non-host, nhưng `getHistorySummary` vẫn trả `leaderboard` cho người tham gia; Android chỉ ẩn khi dựng model. Không coi đây là bảo vệ phía server cho summary. Cần test payload và chuyển backend xem xét, không sửa backend trong đợt này.
+> - **C04 (cập nhật 16/12/2026):** Backend PR #25 (`a06cc1c`) đã triển khai `guestToken` 32-byte random hash DB (chống chiếm đoạt UUID) và Android **PR #37 (`ad0847f`)** đã hoàn tất mã hóa AES-256-GCM + `x-guest-token` và E2E Tab Hoạt động trên Release.
+> - **BUG-16 (cập nhật 16/12/2026):** Backend PR #26 (`a06cc1c`, `game.service.ts#L457-L463`) đã chặn `getHistorySummary` trả `leaderboard: []` khi `showLeaderboard === 'never'` và `!isHost`, đồng bộ với `FinalResultViewModel` phía Android (T16 `showLeaderboard=never` xác thực 2 lớp).
 
 | Bug ID | Mức độ | Tiêu đề tóm tắt | Trạng thái Backend hiện tại | Ghi chú kỹ thuật đối chiếu mã nguồn |
 | :--- | :--- | :--- | :---: | :--- |
@@ -33,7 +33,7 @@
 | **BUG-13** | `HIGH` | Player reconnect màn kết quả không phục hồi kết quả | 🟡 **ĐÃ SỬA MÃ (CHỜ E2E)** | Backend commit `0c5908f` đã thêm `personal_result` vào snapshot; Android `14fb62f` đã map. |
 | **BUG-14** | `MEDIUM` | Tạo và bắt đầu được phòng từ Quiz 0 câu hỏi | ❌ **CHƯA FIX** | `createQuizSnapshot` trả `total_questions = 0`; `startGame` không kiểm tra chặn. |
 | **BUG-15** | `HIGH` | Player mất mạng lúc game kết thúc không xem được kết quả | 🟡 **CÓ API / CHỜ E2E** | Có REST API `GET /games/:id/results`; fallback phụ thuộc quyền xem, non-host nhận 403 khi `showLeaderboard=never`. |
-| **BUG-16** | `HIGH` | API public `/games/:id/results` làm lộ leaderboard khi ẩn | ⚠️ **ĐÃ CHẶN RESULTS; SUMMARY CẦN XỬ LÝ** | `getResults` chặn 403 khi `showLeaderboard=never` với non-host; `getHistorySummary` vẫn trả leaderboard cho participant. Cần kiểm thử và báo backend. |
+| **BUG-16** | `HIGH` | API public `/games/:id/results` làm lộ leaderboard khi ẩn | ✅ **ĐÃ CHẶN CẢ RESULTS & SUMMARY (PR #26 `a06cc1c`)** | `getResults` chặn 403 và `getHistorySummary` (`game.service.ts#L457-L463`) trả `leaderboard: []` khi `showLeaderboard === 'never'` và `!isHost`; Android `FinalResultViewModel` cũng ẩn đồng bộ. |
 | **BUG-17** | `MEDIUM` | Thống kê từng câu ở self-paced shuffle trùng nhãn | ❌ **CHƯA FIX** | `getQuestionStats` dùng `min(question_index) GROUP BY question_id`, gây trùng nhãn hiển thị. |
 
 ---

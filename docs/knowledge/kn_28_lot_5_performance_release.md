@@ -1,12 +1,12 @@
 # Lô 5 — Hiệu năng, phát hành và báo cáo
 
-> Tri thức chuẩn bị T18–T25 trong [roadmap hai môn](../roadmap/04_security_performance_plan.md); chưa có số đo before/after mới.
+> Tri thức & số liệu kiểm chứng T18–T27 trong [roadmap hai môn](../roadmap/04_security_performance_plan.md); xem số liệu đo Release chi tiết tại [04_baseline_before.md](../optimization-report/04_baseline_before.md).
 
 ## Bối cảnh và bẫy
 
 - Đo trước/sau cùng thiết bị, OS, build, dataset, mạng, thời gian, trạng thái cache và Backend; ghi mẫu thô, p50/p95, sai số và thất bại. FPS, CPU, RAM, pin, traffic và latency cần cách đo/đơn vị rõ.
 - Coil, Baseline Profile và tối ưu Compose chỉ là giả thuyết đến khi chứng minh; profileinstaller đơn lẻ không tạo Baseline Profile. LeakCanary không thay đo RAM.
-- R8 đã bật trong release source nhưng release minified/signed chưa được smoke-test; APK debug từ workflow không phải bản phát hành ký production.
+- R8 (`isMinifyEnabled = true`, `isShrinkResources = true`) đã bật và phát hành APK ký keystore thật qua GitHub Secrets (`release.yml`, tag `latest`), đã smoke test thực tế trên Live 4 (T22/T24).
 - Khóa ký và secrets ở ngoài repo, không đưa vào log/báo cáo. Quyền mở rộng cho profile, release, profiler hoặc test device phải xin riêng khi cần.
 
 ## Khi thực hiện
@@ -60,3 +60,10 @@ Lưu phương pháp, quyết định tối ưu hoặc không tối ưu, chi phí
   - Đo kiểm soát N=5 trên cùng `after-release-r8.apk` (`Live 4`, Android 11): `verify` (không AOT) median **`318 ms`** (`305–323 ms`) → `speed-profile` (`baseline.prof` AOT) median **`237 ms`** (`226–245 ms`, **giảm 25,5%**, không chồng lấn khoảng); Hot relaunch median **`86 ms`**. Custom Macrobenchmark profile generation bị BLOCKED trên máy Android 11 chưa root (yêu cầu API 33+).
 - **T27 — Pin & ổn định RAM 15 phút không cắm sạc (ADB Wi-Fi):**
   - Phiên `900,9 s` (42 swipe, độ sáng khóa tay `39`, `status = 3` xác minh đầu/giữa/cuối phiên trên `after-release-r8.apk`): pin `70% → 69%` (`-40,18 mAh`), nhiệt độ `33,2°C → 32,0°C`, `TOTAL PSS 91,609 → 139,485 KB`, `Activities: 1`, `ViewRootImpl: 1` (không rò Activity, lưu ý khác loại build/độ sáng với T01 và độ phân giải bước nhảy fuel-gauge ~40 mAh).
+
+### Đã kiểm chứng sau PR #35–#37 (16/12/2026, Release ký thật `ad0847f`)
+
+- **T22 / T02 / T08 / T12 (`release.yml` tag `latest`):** PR #35 chuyển `release.yml` sang ký keystore Release cố định qua GitHub Secrets; kiểm chứng trên Live 4 cho thấy `pkgFlags=[HAS_CODE ALLOW_CLEAR_USER_DATA]` (`DEBUGGABLE=False`, `ALLOW_BACKUP=False`), `run-as` bị từ chối, App Links `myquizz.dpdns.org` đạt `Status: always : 20000004a` (mở đúng màn), và `logcat` 20 dòng PID ghi nhận `0/0` log nhạy cảm.
+- **T19 — Startup `N=5`:** Cold `verify` median `312 ms` (`304–447 ms`) → `speed-profile` median **`244 ms`** (`241–254 ms`, **`-21,8%`**); Warm median **`87 ms`**.
+- **T18 — Coil Cache `N=5` qua Wi-Fi không sạc:** Run 1 `RX = 2084,8 KB` (`TX = 41,3 KB`, `PSS = 110,9 MB`) → Runs 2–5 warm disk cache `RX = 26,3 / 24,8 / 21,6 / 21,5 KB` (p50 **`24,8 KB`**, mean `435,8 KB`, `PSS p50 = 95,9 MB`). Lưu ý giới hạn: `pm trim-caches` báo `Broken pipe (32)` trên Android 11 Release chưa root.
+- **T20 / T21 / T27 trên `ad0847f`:** T20 (`45,6 s`, `1913 frames`) jank **`8` (`0,42%`)**, p50/p95 `5/10 ms`, `PSS = 140,6 MB`; T21 xoay 4 lần + bg/fg sau GC giữ `Activities: 1`, `ViewRootImpl: 1`, `PSS = 119,7 MB`; T27 (`904 s`, độ sáng `33`, Wi-Fi) `37% → 37%` (`-80,5 mAh`, bước nhảy fuel-gauge `~40,25 mAh`), `23,9 → 23,0°C`, `PSS 89,4 → 109,2 MB`.

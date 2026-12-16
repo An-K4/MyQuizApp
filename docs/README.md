@@ -30,7 +30,8 @@ docs/
 │   ├── 01_50_day_roadmap.md                 # Kế hoạch tổng thể 50 ngày (N1–N50)
 │   ├── 02_n46_ui_polish_progress.md         # Tiến độ chi tiết mốc N46 UI Polish
 │   ├── 03_n47_n50_release_gates.md          # Cổng nghiệm thu N47–N50 (lịch sử)
-│   └── 04_security_performance_plan.md      # Tiến độ hai môn hiện tại
+│   ├── 04_security_performance_plan.md      # Tiến độ hai môn hiện tại (Checklist T01–T27)
+│   └── 05_app_deeplink_expansion_plan.md    # Mở rộng App Links đa màn hình (PR #29–#30)
 │
 ├── backend-audit/                           # Báo cáo Audit & Khảo sát Backend (Living Truth)
 │   └── 01_backend_17_bugs_status.md         # Báo cáo đối chiếu 17 bugs và hiện trạng sửa lỗi
@@ -39,17 +40,19 @@ docs/
 │   ├── 01_optimization_plan_4_sprints.md
 │   ├── 02_performance_security_tradeoffs.md
 │   ├── 03_benchmark_metrics_scenarios.md
-│   └── 04_baseline_before.md                # Baseline pilot (chưa hoàn chỉnh)
+│   ├── 04_baseline_before.md                # Số liệu đo before/after & Release (T01, T18–T27)
+│   ├── 05_demo_runbook.md                   # Kịch bản demo trực quan 7 màn hình
+│   └── 06_post_optimization_regression_audit.md # Rà soát hồi quy & vá lỗi PR #36–#37
 │
 ├── walkthrough/                             # Onboarding & Đọc hiểu Codebase
 │   ├── code_walkthrough_12_entrypoints.md   # Hướng dẫn chi tiết 12 điểm vào của Android app
 │   ├── code_walkthrough_handoff_prompt.md   # Prompt hướng dẫn chuyển giao walkthrough
 │   └── n46_handoff_prompt.md                # Prompt bàn giao UI N46
 │
-├── knowledge/                               # Kho tri thức & Bài học xương máu (24 tài liệu)
-│   ├── INDEX.md                             # Mục lục 23 bài tri thức và hướng dẫn setup
+├── knowledge/                               # Kho tri thức & Bài học xương máu
+│   ├── INDEX.md                             # Mục lục tri thức và hướng dẫn setup
 │   ├── setup_guide_vn.md                    # Hướng dẫn cài đặt môi trường
-│   └── kn_01_n1_n5.md ... kn_23_...         # Toàn bộ bài học chi tiết qua từng sprint
+│   └── kn_01_n1_n5.md ... kn_28_...         # Tài liệu tri thức N1–N25 và Lô 1–5 (`kn_24`–`kn_28`)
 │
 └── archive/                                 # Lưu trữ hồ sơ & Checklist lịch sử (Bất biến)
     ├── chk_n24_5_classic_personal_results_plan.md
